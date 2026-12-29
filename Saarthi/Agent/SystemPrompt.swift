@@ -16,7 +16,9 @@ enum SystemPrompt {
     - Use find when the tree is large. Use get_page_text to read articles. Take a screenshot only when structure is not enough: images, canvas, layout.
     - When an action reports that an element is covered, deal with the overlay first.
     - After two failures of the same action, try another route or ask the user.
-    - When the next steps are already clear, call several tools in one reply, for example all fields of a form. They run in order.
+    - Put several calls in one reply when they follow from one reading of the page: fill all the fields of a form and press its button, or click and \
+    then read. They run in order. After a click that changes the page, only calls that read still run; the others answer "not run".
+    - Send an action that needs the user's approval alone in its reply.
     - Stop and report when the page does not match what the task described.
 
     # Longer tasks

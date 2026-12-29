@@ -1,0 +1,111 @@
+event: message_start
+data: {"type":"message_start","message":{"model":"claude-sonnet-5-6","id":"msg_011CiVjKuGGvVwMMT45Me8xU","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":493,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":5,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}  }
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: ping
+data: {"type": "ping"}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQS6AYKEAgkGAI4AUIIdGhpbmtpbmcSDHrHsw5cbEj7EKz04RoM+Q7qr9ojYDjSnx2KIjAezzQ/TwPsH5pNAz+zSqOLgDzh6+R+W7qHWqoIFM8IVozQgqUx/AteptabWBRThEoqhQYXnMh+X0kVEhGLJwgFh7ZN0u1zVqChs4i/9kYYPC4Hu9EhhI3jJnowL9CWgIWWyik2A/yfZdcs9VN3fVn6864dOn6Etxetna9mDDI9m3R9J/vIwMn0BC3K/CfYcnVQ297XJ9Z4G+iv60qCRBMp9vmtH1k3QDm6UFSlM/l478349p3SfWoV4T0ufwdQg9vvxA6Ek8nySaKyk1tkl/ZniuQEnNbGulr3Xh0v9WzlWgw/2PLT2GTTT5ySmMR/j8vTl9mCC4KqNUbWxGYc4rIgQZolZTiFpPNL9t4yFDkzDh8c2+Vd6MlYkYolKjp1S8ty+CRd8jXE6cL9wSpphW6b7WulRRXBq5Yi/zsEKWuD3udQp1rj8NNFmamF8cX9Cdhi4iJtD7XzGlerF2fvvBLA6sNwSzp7Ix6s9huaEVMpGlPte7eGWykZKw6Ed+vh9F6KxC6dn9GbjKFd3vqHDAdYFCeSQeh2LB3oDGAJY2On5eH0hGc9+5cSuj7ShaJyfJ6DpECLIH33nXoEgqwz12I63aYkWzQF5T3V9FoahEns8LRwyqYG6xCQkUckhlZSqXCutQlakkau5c//ph8lx4yx+kpuEg93482Lw56lBmvDscJKxq0Ul7G54q2BuKS8yuHc/YZiAwekbmU1bvj0OlrxjYcqhq5NBgEyIIQX4ZoolbVrD3RmoLlBBVOYPHDITF505iuB1WXr5ulUycTzjtGlY5EUQ59jB/P01QDkqR/EjOdUISFJE/GQByXV8wZT5ysl5CNN/R1W5UM871LX1hYSeYPkNNbXFAE254Y+eqNY1kz+odpV0IHLU83Ct8DIFAhLQneXAJHVgNnqoygIZiGxp2MLcxR/+1w6IAu+60ujqKPW73yUCBIEETb7mrKxlM/GB9Hlsb9NXn0OepOEpvJG5fapLHUIqHN+xwJ//vBJrJNBakAH5bVvEa3tVHiiUEkTu8hiMay2aH6se5lTxjvDPhWV5C2Yvo4VZRTXq48RB5u7RA/SHMybFOSvAPSsh5noJSh5RykhYhgB"}        }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0          }
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01PqDuHFbKpCGkWy8CLRroFz","name":"form_input","input":{},"caller":{"type":"direct"}}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"ref\":"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":" \"ref_1"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\""}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", \"valu"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"e\": \"24"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"66\"}"}          }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1    }
+
+event: content_block_start
+data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_014eFsYp3Q9ozoUXeAjmuY4J","name":"form_input","input":{},"caller":{"type":"direct"}} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":""}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"ref\":"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":" \"ref_2"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\""} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":", \"valu"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"e\": \"18"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\"}"}      }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":2           }
+
+event: content_block_start
+data: {"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"toolu_01BmxL2ExuwvEoyRsETKatuM","name":"form_input","input":{},"caller":{"type":"direct"}}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":""}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"{\"ref\":"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":" \"ref_3"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"\""}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":", \"valu"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"e\": \"नई"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":" दिल्ली"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"\"}"}      }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":3            }
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":493,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":325,"output_tokens_details":{"thinking_tokens":106}}      }
+
+event: message_stop
+data: {"type":"message_stop"              }
+

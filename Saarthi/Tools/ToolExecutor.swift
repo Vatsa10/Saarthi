@@ -4,6 +4,8 @@ import WebKit
 @MainActor
 protocol ToolRunning: AnyObject {
     func beginTask()
+    /// The next calls belong to one new reply of the model.
+    func beginReply()
     func run(_ call: ToolCall) async throws -> ToolResult
 }
 
@@ -23,6 +25,12 @@ final class ToolExecutor: ToolRunning {
     private struct Seen: Equatable { var urls: [Int: String]; var selected: Int }
     private var seen: Seen?
     private var modeSeen: PermissionMode?
+    private var trust = PageTrust.asRead
+    /// A call of this reply was refused or failed; the rest must not run.
+    private var halted = false
+    /// A call of this reply already changed something, so an approval card would come in the middle of a batch.
+    private var acted = false
+    private var moved = false, focused = false
 
     init(tabs: TabManager, permissions: PermissionManager, find: FindTool) {
         self.tabs = tabs
@@ -37,9 +45,24 @@ final class ToolExecutor: ToolRunning {
         modeSeen = permissions.mode
     }
 
+    func beginReply() {
+        trust = .asRead
+        halted = false
+        acted = false
+    }
+
     func run(_ call: ToolCall) async throws -> ToolResult {
         let reminder = userChanges()
         var result = ToolResult(id: call.id, content: [], stub: "[earlier \(call.name) removed]")
+        guard !halted, trust.permits(call) else {
+            halted = true
+            result.isError = true
+            result.content = [.text("not run: the page changed, read it again")] + (reminder.map { [.text("<system-reminder>\($0)</system-reminder>")] } ?? [])
+            seen = snapshotTabs()
+            return result
+        }
+        moved = false
+        focused = false
         do {
             result.content = try await perform(call)
         } catch let e as ToolError {
@@ -53,6 +76,11 @@ final class ToolExecutor: ToolRunning {
             result.content = [.text("find is unavailable: \(e.message). Use read_page.")]
         }
         try Task.checkCancellation()
+        if !PageTrust.looks(call) {
+            if result.isError { halted = true }
+            trust = trust.after(call, moved: moved, focused: focused)
+            acted = true
+        }
         if let url = tabs.agentActiveID.flatMap(tabs.tab)?.webView.url?.absoluteString {
             result.stub = "[earlier \(call.name) of \(url.prefix(200)) removed]"
         }
@@ -146,6 +174,7 @@ final class ToolExecutor: ToolRunning {
         case "javascript_tool":
             guard javascriptEnabled() else { throw ToolError(message: "the JavaScript tool is turned off in Settings") }
             guard let code = i["code"]?.string, !code.isEmpty else { throw ToolError(message: "code is required") }
+            try alone()
             onStatus("Waiting for approval to run JavaScript")
             try await site(tab.host, "run JavaScript on \(tab.host ?? "")")
             let host = tab.host
@@ -190,9 +219,15 @@ final class ToolExecutor: ToolRunning {
         return v
     }
 
+    /// A card in the middle of a batch would ask about a page that the batch has already changed.
+    private func alone() throws {
+        if acted { throw ToolError(message: "this needs the user's approval; send it alone in your next reply") }
+    }
+
     /// Shows the approval card when the target is risky. Returns the token that lets the page script act on that exact target.
     private func approval(_ v: JSONValue, _ t: BrowserTab) async throws -> String? {
         guard let risk = Risk(v) else { return nil }
+        try alone()
         let host = t.host
         onStatus("Waiting for your approval")
         let ok = await permissions.approve(risk, host: host ?? "this page")
@@ -276,10 +311,11 @@ final class ToolExecutor: ToolRunning {
         if t.webView.url != urlBefore { out.append("URL changed to \(t.webView.url?.absoluteString ?? "about:blank")") }
         else if before?["doc"] != after?["doc"] { out.append("the page reloaded") }
         else if before?["mutations"] != after?["mutations"] { out.append("page content changed") }
-        let notes = t.takeNotes()
-        out += notes
+        moved = t.webView.url != urlBefore || before?["doc"] != after?["doc"]
+        out += t.takeNotes()
         if let p = tabs.takePopupNote() {
             if let id = tabs.agentActiveID, let popup = tabs.tab(id) { try await settle(popup) }
+            moved = true
             out.append(p)
         }
         return out.isEmpty ? "nothing visible changed" : out.joined(separator: "; ")
@@ -359,6 +395,7 @@ final class ToolExecutor: ToolRunning {
             try await flash(bridge, target)
             var r: JSONValue = .null
             let receipt = try await act(t, bridge, approved: token != nil) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
+            focused = ["textbox", "searchbox", "combobox"].contains(r["role"]?.string ?? "")
             return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]
         case "type":
             guard let text = i["text"]?.string, !text.isEmpty else { throw ToolError(message: "type needs text") }

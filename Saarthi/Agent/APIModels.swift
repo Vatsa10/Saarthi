@@ -178,7 +178,7 @@ enum RequestBuilder {
             "max_tokens": 8192,
             "stream": true,
             "system": [["type": "text", "text": .string(system), "cache_control": ephemeral]],
-            "tool_choice": ["type": "auto", "disable_parallel_tool_use": true],
+            "tool_choice": ["type": "auto"],
             "tools": .array(tools),
             "messages": .array(out)
         ]

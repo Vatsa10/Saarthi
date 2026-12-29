@@ -231,6 +231,7 @@ final class AgentLoop {
             let calls = chat.conversation.pendingToolCalls
             if !calls.isEmpty {
                 var done: [ToolResult] = []
+                tools.beginReply()
                 do {
                     for call in calls {
                         try await waitUntilForeground()

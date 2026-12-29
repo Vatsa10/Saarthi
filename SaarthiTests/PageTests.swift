@@ -46,6 +46,7 @@ final class PageTests: XCTestCase {
     private func js(_ code: String) async throws -> String { try await bridge.pageScript("return \(code)") }
     private func run(_ name: String, _ input: JSONValue) async throws -> ToolResult {
         n += 1
+        executor.beginReply()
         return try await executor.run(ToolCall(id: "\(n)", name: name, input: input))
     }
     private func click(_ label: String) async throws -> ToolResult {
@@ -377,5 +378,61 @@ final class PageTests: XCTestCase {
         for _ in 0..<5 { _ = try await run("computer", ["action": "scroll", "scroll_direction": "up", "scroll_amount": 4]); _ = try await run("computer", ["action": "scroll", "scroll_direction": "down", "scroll_amount": 20]) }
         let t = try await bridge.call("pageText", [9000]).text
         XCTAssertTrue(t.contains("Item 50"), t)
+    }
+
+    // MARK: - Several calls in one reply
+
+    private func reply(_ calls: [(String, JSONValue)]) async throws -> [ToolResult] {
+        executor.beginReply()
+        var out: [ToolResult] = []
+        for (i, c) in calls.enumerated() { out.append(try await executor.run(ToolCall(id: "b\(i)", name: c.0, input: c.1))) }
+        return out
+    }
+
+    func testFieldsAndSubmitRunFromOneReading() async throws {
+        try await open("form")
+        let t = try await run("read_page", [:]).text
+        let r = try await reply([("form_input", ["ref": .string(try ref("\"Name\"", t)), "value": "Ada"]),
+                                 ("form_input", ["ref": .string(try ref("\"Email\"", t)), "value": "ada@example.com"]),
+                                 ("computer", ["action": "left_click", "ref": .string(try ref("button \"Save\"", t))]),
+                                 ("get_page_text", [:])])
+        XCTAssertFalse(r.contains(where: \.isError), r.map(\.text).joined(separator: "\n"))
+        XCTAssertTrue(r[3].text.contains("Saved: Ada"), r[3].text)
+    }
+
+    func testCallsAfterAnUntrustedClickDoNotRun() async throws {
+        try await open("form")
+        let t = try await run("read_page", [:]).text
+        let save = try ref("button \"Save\"", t), name = try ref("\"Name\"", t)
+        let r = try await reply([("computer", ["action": "left_click", "ref": .string(save)]), ("form_input", ["ref": .string(name), "value": "Late"]), ("get_page_text", [:])])
+        XCTAssertFalse(r[0].isError)
+        XCTAssertTrue(r[1].isError && r[2].isError, "nothing runs after a refused call")
+        XCTAssertTrue(r[1].text.contains("the page changed, read it again"))
+    }
+
+    func testRiskyClickIsNeverPartOfABatch() async throws {
+        try await open("tickets-en")
+        let t = try await run("read_page", [:]).text
+        executor.beginReply()
+        _ = try await executor.run(ToolCall(id: "a", name: "computer", input: ["action": "scroll", "scroll_direction": "down"]))
+        XCTAssertNil(permissions.card)
+        let pay = ToolCall(id: "p", name: "computer", input: ["action": "left_click", "ref": .string(try ref("Pay now", t))])
+        let r = try await executor.run(pay)
+        XCTAssertTrue(r.isError)
+        XCTAssertNil(permissions.card)
+    }
+
+    func testTrustTable() {
+        func c(_ n: String, _ i: JSONValue = [:]) -> ToolCall { ToolCall(id: "x", name: n, input: i) }
+        let click = c("computer", ["action": "left_click", "ref": "ref_1"]), point = c("computer", ["action": "left_click", "coordinate": [1, 2]]), fill = c("form_input")
+        XCTAssertEqual(PageTrust.asRead.after(fill, moved: false, focused: false), .focusOnly)
+        XCTAssertEqual(PageTrust.asRead.after(fill, moved: true, focused: false), .unknown)
+        XCTAssertEqual(PageTrust.asRead.after(click, moved: false, focused: true), .focusOnly)
+        XCTAssertEqual(PageTrust.asRead.after(click, moved: false, focused: false), .unknown)
+        XCTAssertTrue(PageTrust.focusOnly.permits(click))
+        XCTAssertFalse(PageTrust.focusOnly.permits(point))
+        XCTAssertFalse(PageTrust.focusOnly.permits(c("navigate")))
+        XCTAssertFalse(PageTrust.unknown.permits(fill))
+        XCTAssertTrue(PageTrust.unknown.permits(c("read_page")))
     }
 }

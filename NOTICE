@@ -6,3 +6,8 @@ No third-party code is included. These projects were read for reference while de
 - agent-browser-kit (github.com/adrum/agent-browser-kit)
 - BareBonesBrowser (github.com/duckduckgo/BareBonesBrowser), Apache License 2.0
 - Marionette (github.com/LinusU/Marionette)
+
+stardive (https://github.com/DanielOu1208/stardive), firedive (https://github.com/kevinbadi/firedive) and
+mobile-dive (https://github.com/PallavAg/mobile-dive), Apache License 2.0. Ideas taken, code written for this project:
+several actions from one reading, the page handed back with an action, the sharper risk gate, refusing stale and
+repeated coordinate clicks, model fallback, recorded streams, fault codes, local commands, task metrics.

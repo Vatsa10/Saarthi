@@ -55,6 +55,7 @@ final class FakeTools: ToolRunning {
     var handler: (ToolCall) async throws -> String = { _ in "ok" }
     private(set) var calls: [ToolCall] = []
     func beginTask() {}
+    func beginReply() {}
     func run(_ call: ToolCall) async throws -> ToolResult {
         calls.append(call)
         return ToolResult(id: call.id, content: [.text(try await handler(call))], stub: "[earlier \(call.name) removed]")

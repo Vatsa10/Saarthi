@@ -41,3 +41,9 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Judge evidence.** The judge also gets the page text the agent read, cut to 45,000 characters. The final page alone cannot support an answer built from many pages.
 - **Judge model.** The judge is Sonnet 5.6, which is also one of the compared models. Deterministic checks come first and disputed verdicts go to `evals/overrides.json`.
 - **Default model: Sonnet 5.6.** On the same 12 real-site tasks it passed 10 and Haiku 5.5 passed 8 (2026-12-29). Haiku cost $0.06 against $0.71, but two of its four failures were answers with claims the pages did not support. The sample is small. Haiku stays selectable in Settings.
+
+## Phase 3 (FINAL.md)
+
+- **Batches.** FINAL.md allows only fields and Enter after a `form_input`, and also asks for "fill several fields and press the button in one reply". A click by ref is therefore allowed after fields; a click by coordinates is not. Calls that only read run at any trust level, because they rely on nothing read before.
+- **A failed action ends its batch**, so a button is not pressed after a field was refused.
+- **Site cards inside a batch.** They ask about a site, not about something on a page, so they may still appear. Risk and script cards may not.

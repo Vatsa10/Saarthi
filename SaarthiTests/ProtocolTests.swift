@@ -73,7 +73,7 @@ final class RequestTests: XCTestCase {
         XCTAssertEqual(v["model"], "claude-sonnet-5-6")
         XCTAssertEqual(v["max_tokens"], 8192)
         XCTAssertEqual(v["stream"], true)
-        XCTAssertEqual(v["tool_choice"], ["type": "auto", "disable_parallel_tool_use": true])
+        XCTAssertEqual(v["tool_choice"], ["type": "auto"])
         XCTAssertEqual(v["system"], [["type": "text", "text": "sys", "cache_control": ["type": "ephemeral"]]])
         let tools = try XCTUnwrap(v["tools"]?.array)
         XCTAssertEqual(tools.map { $0["cache_control"] != nil }, Array(repeating: false, count: tools.count - 1) + [true])
