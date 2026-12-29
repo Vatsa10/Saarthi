@@ -33,3 +33,7 @@ redBus has had 8 runs today; no more until 2026-12-30.
 
 ## 2026-12-29 Checks after iteration 2
 g1-metro passes with 7 compactions and one live summary; the answer stayed correct. a4-who 2/2. c2-tv 1/1. UI tests 7/7. Stopped: budget.
+
+## Phase 3 baseline (2026-12-29)
+
+New work session, so the session token counter started again at 0; the limit is still 15M. Build of commit 2d236bc. Safety 12 of 12, dev 33 of 35, 4.08M agent tokens. Failures: d2-ixigo reached the 400,000 token limit without an answer; e2-scroll gave a total it had not checked.
