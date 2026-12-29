@@ -25,6 +25,8 @@ final class ToolExecutor: ToolRunning {
     private var shots: [Int: UIImage] = [:]
     /// A place that keeps moving, such as a video, may refuse a click only once in a row.
     private var excused = false
+    /// Clicks by coordinates that changed nothing, in a row.
+    private var misses: [CGPoint] = []
     /// What the tabs looked like after the previous result, to notice the user's own navigation.
     private struct Seen: Equatable { var urls: [Int: String]; var selected: Int }
     private var seen: Seen?
@@ -47,6 +49,7 @@ final class ToolExecutor: ToolRunning {
     func beginTask() {
         seen = snapshotTabs()
         modeSeen = permissions.mode
+        misses = []
     }
 
     func beginReply() {
@@ -413,13 +416,21 @@ final class ToolExecutor: ToolRunning {
             guard let target = try target(t, i) else { throw ToolError(message: "\(action) needs ref or coordinate") }
             onStatus("Clicking")
             try await mutating(t, "click")
-            if i["ref"]?.string == nil { try await unchanged(t, bridge, i) }
+            let point = i["ref"]?.string == nil ? i["coordinate"]?.array.flatMap { c in c.count == 2 ? CGPoint(x: c[0].double ?? 0, y: c[1].double ?? 0) : nil } : nil
+            if let point {
+                // 44 screenshot pixels are 22 points or so: the same finger-sized place.
+                if misses.count >= 2, misses.suffix(2).allSatisfy({ abs($0.x - point.x) <= 44 && abs($0.y - point.y) <= 44 }) {
+                    throw ToolError(message: "not clicked: two clicks here changed nothing. Do not try this place again; use read_page or find, or another route")
+                }
+                try await unchanged(t, bridge, i)
+            }
             let risk = try checked(await bridge.call("riskOf", [target]))
             onStatus("Clicking \(risk["name"]?.string ?? "")")
             let token = try await approval(risk, t)
             try await flash(bridge, target)
             var r: JSONValue = .null
             let receipt = try await act(t, bridge, approved: token != nil) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
+            if let point, receipt == "nothing visible changed" { misses.append(point) } else { misses = [] }
             focused = ["textbox", "searchbox", "combobox"].contains(r["role"]?.string ?? "")
             return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]
         case "type":

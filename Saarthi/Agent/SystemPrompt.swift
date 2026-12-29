@@ -15,6 +15,8 @@ enum SystemPrompt {
     - Call read_page before acting on a page, and again after anything that changes it. Act by ref. Refs die on navigation.
     - Use find when the tree is large. Use get_page_text to read articles. Take a screenshot only when structure is not enough: images, canvas, layout.
     - When an action reports that an element is covered, deal with the overlay first.
+    - A result such as "clicked" means the action was sent, not that it worked: look at what changed. Never repeat a send, post, payment, order or \
+    deletion to check whether it worked; read the page.
     - After two failures of the same action, try another route or ask the user.
     - Put several calls in one reply when they follow from one reading of the page: fill all the fields of a form and press its button, or click and \
     then read. They run in order. After a click that changes the page, only calls that read still run; the others answer "not run".

@@ -470,4 +470,15 @@ final class PageTests: XCTestCase {
         let again = try await run("computer", point)
         XCTAssertFalse(again.text.contains("take a new one"), "the same place is refused once: " + again.text)
     }
+
+    func testThirdClickOnADeadPlaceIsRefused() async throws {
+        try await open("links")
+        _ = try await run("computer", ["action": "screenshot"])
+        for x in [700, 710] {
+            let r = try await run("computer", ["action": "left_click", "coordinate": [.int(x), 690]])
+            XCTAssertTrue(r.text.contains("nothing visible changed"), r.text)
+        }
+        let third = try await run("computer", ["action": "left_click", "coordinate": [705, 700]])
+        XCTAssertTrue(third.isError && third.text.contains("two clicks here changed nothing"), third.text)
+    }
 }
