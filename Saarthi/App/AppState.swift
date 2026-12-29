@@ -69,9 +69,37 @@ final class AppState {
     }
 
     func send(_ text: String) {
+        if !loop.isActive, let c = LocalCommand(text) {
+            Task { loop.record(text, await run(c)) }
+            return
+        }
         guard settings.hasKey else { showSettings = true; return }
         tabs.adoptSelected()
         loop.send(text)
+    }
+
+    /// Does a command without the model and says what happened.
+    func run(_ c: LocalCommand) async -> String {
+        let t = tabs.selected
+        switch c {
+        case .stop: return "Nothing is running."
+        case .back:
+            guard t.webView.canGoBack else { return "There is no page to go back to." }
+            t.webView.goBack()
+            return "Went back"
+        case .reload:
+            t.webView.reload()
+            return "Reloaded"
+        case .scrollDown, .scrollUp:
+            let r = try? await PageBridge(webView: t.webView).call("scroll", [NSNull(), c == .scrollDown ? "down" : "up", 0.8])
+            return r?["moved"]?.int ?? 0 == 0 ? "The page does not scroll further." : c == .scrollDown ? "Scrolled down" : "Scrolled up"
+        case .newTab:
+            tabs.newTab()
+            return "Opened a tab"
+        case .open(let u):
+            t.load(u)
+            return "Opened \(Host.of(u) ?? u.absoluteString)"
+        }
     }
 
     /// Starts a past prompt again in a fresh chat.

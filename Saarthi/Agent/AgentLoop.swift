@@ -83,6 +83,13 @@ final class AgentLoop {
         begin()
     }
 
+    /// Shows a message that needed no model. It does not join the conversation.
+    func record(_ text: String, _ outcome: String) {
+        chat.items.append(ChatItem(kind: .user, text: text))
+        note(outcome)
+        store.save(chat)
+    }
+
     private func begin() {
         taskTokens = run?.usage.total ?? 0
         steps = run?.steps ?? 0

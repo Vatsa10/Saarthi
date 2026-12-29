@@ -58,4 +58,27 @@ final class PermissionTests: XCTestCase {
         XCTAssertEqual(FindTool.refs("Here: [\"ref_1\", \"ref_2\"]"), ["ref_1", "ref_2"])
         XCTAssertEqual(FindTool.refs("none"), [])
     }
+
+    func testLocalCommands() {
+        for (s, c) in [("Stop!", .stop), ("please go back", .back), ("Reload", .reload), ("scroll down now", .scrollDown), ("scroll up", .scrollUp), ("Open a new tab.", .newTab),
+                       ("open Example.com/Path", .open(URL(string: "https://Example.com/Path")!)), ("Open https://a.test/x?y=1.", .open(URL(string: "https://a.test/x?y=1")!))] as [(String, LocalCommand)] {
+            XCTAssertEqual(LocalCommand(s), c, s)
+        }
+        for s in ["stop the timer", "scroll down and press Save", "open the first result", "go back and compare", "open example.com and read it", "open file://a.b", "open me@a.test", "", "back to work"] {
+            XCTAssertNil(LocalCommand(s), s)
+        }
+    }
+
+    func testCommandRunsWithoutARequest() async {
+        let app = AppState()
+        await app.newChat()
+        let before = app.tabs.tabs.count
+        app.send("new tab")
+        for _ in 0..<50 where app.loop.chat.items.isEmpty { try? await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(app.tabs.tabs.count, before + 1)
+        XCTAssertEqual(app.loop.chat.items.map(\.text), ["new tab", "Opened a tab"])
+        XCTAssertTrue(app.loop.chat.conversation.messages.isEmpty)
+        XCTAssertFalse(app.loop.isActive)
+        await app.newChat()
+    }
 }
