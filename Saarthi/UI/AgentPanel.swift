@@ -141,7 +141,6 @@ private struct ItemView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(Color(.secondarySystemBackground), in: Capsule())
-                .accessibilityLabel(item.failed ? "Failed: \(item.text)" : item.text)
         case .note:
             Text(item.text).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }

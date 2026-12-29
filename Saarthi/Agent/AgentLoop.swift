@@ -274,7 +274,9 @@ final class AgentLoop {
 
 /// Text of the compact chip shown for each tool call.
 enum ToolLabel {
-    static func text(_ c: ToolCall, _ r: ToolResult) -> String {
+    static func text(_ c: ToolCall, _ r: ToolResult) -> String { r.isError ? "Failed: \(done(c, r))" : done(c, r) }
+
+    private static func done(_ c: ToolCall, _ r: ToolResult) -> String {
         let i = c.input
         func quoted(_ s: String) -> String { s.split(separator: "\"", omittingEmptySubsequences: false).dropFirst().first.map { "\"\($0)\"" } ?? "" }
         let first = r.isError ? "" : quoted(r.text)

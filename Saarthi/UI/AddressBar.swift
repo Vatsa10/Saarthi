@@ -28,6 +28,7 @@ struct AddressBar: View {
                 }
             }
             .padding(.leading, 12)
+            .frame(minHeight: 36)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
             Button { showTabs = true } label: {
                 Text("\(app.tabs.tabs.count)").font(.footnote.bold().monospacedDigit())

@@ -1,0 +1,8 @@
+Saarthi
+
+No third-party code is included. These projects were read for reference while designing the page script and browser layer:
+
+- Gepetto (github.com/haplollc/Gepetto)
+- agent-browser-kit (github.com/adrum/agent-browser-kit)
+- BareBonesBrowser (github.com/duckduckgo/BareBonesBrowser), Apache License 2.0
+- Marionette (github.com/LinusU/Marionette)
