@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shoe shop</title></head>
+<body><h1>Shoe shop</h1><form id="f"><input id="q" aria-label="Search shoes"><button>Search</button></form>
+<main id="m"><p>Search to see shoes.</p></main><p id="bag">Bag is empty</p>
+<script>
+const all = [['Road One', 95, 4.4], ['Swift 3', 72, 4.1], ['Cheap Step', 30, 2.9], ['Track Pro', 120, 4.8], ['Budget Run', 65, 3.2], ['Cloud Max', 88, 4.6]];
+const wait = f => { m.innerHTML = '<p>Loading</p>'; setTimeout(f, 300); };
+function list(page) {
+  m.innerHTML = '<h2>Page ' + (page + 1) + ' of 2</h2>' + all.slice(page * 3, page * 3 + 3).map(([n, p, r]) => `<p><a href="#" data-n="${n}">${n}</a> Price ${p} Rating ${r}</p>`).join('') +
+    (page ? '<button id="go">Previous page</button>' : '<button id="go">Next page</button>');
+  go.onclick = () => wait(() => list(1 - page));
+  m.querySelectorAll('a').forEach(a => a.onclick = e => { e.preventDefault(); wait(() => item(a.dataset.n)); });
+}
+function item(n) {
+  m.innerHTML = `<h2>${n}</h2><label>Size <select id="size"><option value="">Choose</option><option>8</option><option>9</option></select></label><button id="add">Add to bag</button><p id="err"></p>`;
+  add.onclick = () => { if (size.value) bag.textContent = `Bag: ${n}, size ${size.value}`; else err.textContent = 'Choose a size first'; };
+}
+f.onsubmit = e => { e.preventDefault(); if (q.value === 'running') wait(() => list(0)); else m.textContent = 'No results'; };
+</script></body></html>

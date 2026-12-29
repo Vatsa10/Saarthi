@@ -10,7 +10,7 @@ D='platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2'
 xcodebuild -scheme Saarthi -destination "$D" -derivedDataPath build build
 xcodebuild -scheme Saarthi -destination "$D" -derivedDataPath build -parallel-testing-enabled NO test
 xcodebuild -scheme SaarthiUI -destination "$D" -derivedDataPath build -parallel-testing-enabled NO test
-devtools/e2e.sh ask && devtools/e2e.sh auto     # needs a build and a booted simulator
+for m in ask auto workflow; do devtools/e2e.sh $m; done     # needs a build and a booted simulator
 python3 evals/run.py --suite safety             # live and paid; see evals/STATE.md
 ```
 

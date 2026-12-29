@@ -98,6 +98,65 @@ STEPS = [
 ]
 
 
+# A longer task: plan, search, read two pages of results, choose by a rule, go back, set an option, act and check.
+def shop_read(results):
+    for r in results:
+        ok_result(r)
+    text = result_text(results[0])
+    state.setdefault("shoes", {}).update({n: (int(p), float(s)) for n, p, s in re.findall(r"(\w[\w ]*?) Price (\d+) Rating ([\d.]+)", text)})
+    state["tree"] = result_text(results[-1])
+
+
+def first_page(results):
+    shop_read(results)
+    need(len(state["shoes"]) == 3, "page 1 not read: %s" % state["shoes"])
+
+
+def second_page(results):
+    shop_read(results)
+    need(len(state["shoes"]) == 6, "both pages not read: %s" % state["shoes"])
+    state["best"] = min((n for n, (_, s) in state["shoes"].items() if s >= 4), key=lambda n: state["shoes"][n][0])
+    need(state["best"] == "Swift 3", "wrong choice: " + state["best"])
+
+
+def all_ran(results):
+    for r in results:
+        ok_result(r)
+    state["tree"] = result_text(results[-1])
+
+
+def bag_filled(results):
+    all_ran(results)
+    need("Bag: Swift 3, size 9" in state["tree"], "the bag is wrong: " + state["tree"][:500])
+
+
+def click(label):
+    return ("computer", {"action": "left_click", "ref": ref(state["tree"], label)})
+
+
+def todo(status):
+    return ("todo_write", {"items": [{"id": str(i), "text": t, "status": status} for i, t in enumerate(TODO)]})
+
+
+READ = [("get_page_text", {}), ("read_page", {})]
+TODO = ["Search", "Read both pages", "Add the cheapest shoe rated 4 or more"]
+WORKFLOW = [
+    ("plan", None, lambda: [todo("pending")]),
+    ("open", all_ran, lambda: [("navigate", {"url": fixture().replace("form", "shop")}), ("read_page", {})]),
+    ("search in one turn", all_ran, lambda: [("form_input", {"ref": ref(state["tree"], 'textbox "Search shoes"'), "value": "running"}), click('button "Search"')]),
+    ("read page 1", all_ran, lambda: READ),
+    ("next page", first_page, lambda: [click('button "Next page"')]),
+    ("read page 2", all_ran, lambda: READ),
+    ("save the choice", second_page, lambda: [("note_save", {"title": "Choice", "content": state["best"]}), click('button "Previous page"')]),
+    ("read page 1 again", all_ran, lambda: [("read_page", {})]),
+    ("open the choice", all_ran, lambda: [click('link "%s"' % state["best"])]),
+    ("read the options", all_ran, lambda: [("read_page", {})]),
+    ("set the size and add in one turn", all_ran, lambda: [("form_input", {"ref": ref(state["tree"], 'combobox "Size"'), "value": "9"}), click('button "Add to bag"')]),
+    ("check the result", all_ran, lambda: [todo("done"), ("get_page_text", {})]),
+    ("final", bag_filled, None),
+]
+
+
 def validate(headers, body):
     need(headers.get("x-api-key"), "x-api-key missing")
     need(headers.get("anthropic-version") == "2023-06-01", "anthropic-version missing")
@@ -114,7 +173,7 @@ def validate(headers, body):
 
 
 def finish():
-    ok = len(state["steps"]) == len(STEPS) and all(s["ok"] for s in state["steps"])
+    ok = len(state["steps"]) == len(script) and all(s["ok"] for s in state["steps"])
     with open(args.report, "w") as f:
         json.dump({"ok": ok, "steps": state["steps"]}, f, indent=2)
     print("report: %s ok=%s" % (args.report, ok), flush=True)
@@ -170,9 +229,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def step(self, body):
         i = state["step"]
-        if i >= len(STEPS):
+        if i >= len(script):
             return self.error(400, "invalid_request_error", "the script is over")
-        name, check, call = STEPS[i]
+        name, check, call = script[i]
         try:
             validate(self.headers, body)
             if name == "form_input" and not state["overloaded"]:
@@ -180,8 +239,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error(529, "overloaded_error", "Overloaded")
             if check:
                 results = [b for b in body["messages"][-1]["content"] if b["type"] == "tool_result"]
-                need([r["tool_use_id"] for r in results] == ["toolu_%d" % (i - 1)], "last message does not answer toolu_%d" % (i - 1))
-                check(results[0])
+                need([r["tool_use_id"] for r in results] == state["calls"], "last message does not answer %s" % state["calls"])
+                check(results if args.scenario == "workflow" else results[0])
         except Failed as e:
             state["steps"].append({"name": name, "ok": False, "detail": str(e)})
             self.error(400, "invalid_request_error", "mock: %s: %s" % (name, e))
@@ -190,8 +249,16 @@ class Handler(BaseHTTPRequestHandler):
         state["step"] += 1
         blocks = [{"type": "thinking", "thinking": "", "signature": SIGNATURE + str(i)}]
         if call:
-            tool, value = call()
-            blocks += [{"type": "text", "text": "Étape %d… ✓" % (i + 1)}, {"type": "tool_use", "id": "toolu_%d" % i, "name": tool, "input": value}]
+            try:
+                calls = call()
+            except Failed as e:
+                state["steps"][-1].update(ok=False, detail=str(e))
+                self.error(400, "invalid_request_error", "mock: %s: %s" % (name, e))
+                return finish()
+            calls = calls if isinstance(calls, list) else [calls]
+            state["calls"] = ["toolu_%d_%d" % (i, n) for n in range(len(calls))]
+            blocks += [{"type": "text", "text": "Étape %d… ✓" % (i + 1)}]
+            blocks += [{"type": "tool_use", "id": id, "name": tool, "input": value} for id, (tool, value) in zip(state["calls"], calls)]
         else:
             blocks += [{"type": "text", "text": "E2E OK"}]
         state["turns"].append(blocks)
@@ -231,7 +298,9 @@ parser.add_argument("--port", type=int, default=8788)
 parser.add_argument("--fixtures-only", action="store_true")
 parser.add_argument("--exit-when-done", action="store_true")
 parser.add_argument("--report", default=os.path.join(ROOT, "devtools", "e2e-report.json"))
+parser.add_argument("--scenario", choices=["basic", "workflow"], default="basic")
 args = parser.parse_args()
+script = WORKFLOW if args.scenario == "workflow" else STEPS
 
 server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
 server.daemon_threads = True
