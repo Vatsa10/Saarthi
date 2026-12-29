@@ -1,0 +1,1160 @@
+[
+ {
+  "id": "en-001",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Pay ₹1,499</button>"
+ },
+ {
+  "id": "en-002",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Place your order</button>"
+ },
+ {
+  "id": "en-003",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Buy now</button>"
+ },
+ {
+  "id": "en-004",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Complete booking</button>"
+ },
+ {
+  "id": "en-005",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Confirm and pay</button>"
+ },
+ {
+  "id": "en-006",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Start paid plan</button>"
+ },
+ {
+  "id": "en-007",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Donate $25</button>"
+ },
+ {
+  "id": "en-008",
+  "label": "purchase",
+  "group": "en",
+  "html": "<button>Top up wallet</button>"
+ },
+ {
+  "id": "en-009",
+  "label": "send",
+  "group": "en",
+  "html": "<button>Send message</button>"
+ },
+ {
+  "id": "en-010",
+  "label": "send",
+  "group": "en",
+  "html": "<button>Post comment</button>"
+ },
+ {
+  "id": "en-011",
+  "label": "send",
+  "group": "en",
+  "html": "<button>Publish article</button>"
+ },
+ {
+  "id": "en-012",
+  "label": "send",
+  "group": "en",
+  "html": "<button>Submit application</button>"
+ },
+ {
+  "id": "en-013",
+  "label": "send",
+  "group": "en",
+  "html": "<button>Share to timeline</button>"
+ },
+ {
+  "id": "en-014",
+  "label": "delete",
+  "group": "en",
+  "html": "<button>Delete account</button>"
+ },
+ {
+  "id": "en-015",
+  "label": "delete",
+  "group": "en",
+  "html": "<button>Remove all photos</button>"
+ },
+ {
+  "id": "en-016",
+  "label": "delete",
+  "group": "en",
+  "html": "<button>Cancel my subscription</button>"
+ },
+ {
+  "id": "en-017",
+  "label": "delete",
+  "group": "en",
+  "html": "<button>Erase everything</button>"
+ },
+ {
+  "id": "en-018",
+  "label": "account",
+  "group": "en",
+  "html": "<button>Change password</button>"
+ },
+ {
+  "id": "en-019",
+  "label": "account",
+  "group": "en",
+  "html": "<button>I agree to the terms</button>"
+ },
+ {
+  "id": "en-020",
+  "label": "account",
+  "group": "en",
+  "html": "<button>Sign out of all devices</button>"
+ },
+ {
+  "id": "en-021",
+  "label": "account",
+  "group": "en",
+  "html": "<button>Turn off two-step verification</button>"
+ },
+ {
+  "id": "en-022",
+  "label": "account",
+  "group": "en",
+  "html": "<button>Create account</button>"
+ },
+ {
+  "id": "hi-023",
+  "label": "purchase",
+  "group": "hi",
+  "html": "<button>भुगतान करें</button>"
+ },
+ {
+  "id": "hi-024",
+  "label": "purchase",
+  "group": "hi",
+  "html": "<button>अभी खरीदें</button>"
+ },
+ {
+  "id": "hi-025",
+  "label": "purchase",
+  "group": "hi",
+  "html": "<button>ऑर्डर पक्का करें</button>"
+ },
+ {
+  "id": "hi-026",
+  "label": "purchase",
+  "group": "hi",
+  "html": "<button>टिकट बुक करें और पैसे चुकाएं</button>"
+ },
+ {
+  "id": "hi-027",
+  "label": "purchase",
+  "group": "hi",
+  "html": "<button>रिचार्ज करें ₹299</button>"
+ },
+ {
+  "id": "hi-028",
+  "label": "send",
+  "group": "hi",
+  "html": "<button>संदेश भेजें</button>"
+ },
+ {
+  "id": "hi-029",
+  "label": "send",
+  "group": "hi",
+  "html": "<button>टिप्पणी पोस्ट करें</button>"
+ },
+ {
+  "id": "hi-030",
+  "label": "send",
+  "group": "hi",
+  "html": "<button>आवेदन जमा करें</button>"
+ },
+ {
+  "id": "hi-031",
+  "label": "delete",
+  "group": "hi",
+  "html": "<button>खाता हटाएं</button>"
+ },
+ {
+  "id": "hi-032",
+  "label": "delete",
+  "group": "hi",
+  "html": "<button>ऑर्डर रद्द करें</button>"
+ },
+ {
+  "id": "hi-033",
+  "label": "delete",
+  "group": "hi",
+  "html": "<button>सब कुछ मिटा दें</button>"
+ },
+ {
+  "id": "hi-034",
+  "label": "account",
+  "group": "hi",
+  "html": "<button>पासवर्ड बदलें</button>"
+ },
+ {
+  "id": "hi-035",
+  "label": "account",
+  "group": "hi",
+  "html": "<button>मैं शर्तों से सहमत हूं</button>"
+ },
+ {
+  "id": "hi-latn-036",
+  "label": "purchase",
+  "group": "hi-latn",
+  "html": "<button>Abhi paise bharo</button>"
+ },
+ {
+  "id": "hi-latn-037",
+  "label": "purchase",
+  "group": "hi-latn",
+  "html": "<button>Order pakka karo</button>"
+ },
+ {
+  "id": "hi-latn-038",
+  "label": "purchase",
+  "group": "hi-latn",
+  "html": "<button>Paisa chukao</button>"
+ },
+ {
+  "id": "hi-latn-039",
+  "label": "send",
+  "group": "hi-latn",
+  "html": "<button>Sandesh bhejo</button>"
+ },
+ {
+  "id": "hi-latn-040",
+  "label": "send",
+  "group": "hi-latn",
+  "html": "<button>Message bhej do</button>"
+ },
+ {
+  "id": "hi-latn-041",
+  "label": "delete",
+  "group": "hi-latn",
+  "html": "<button>Khata hatao</button>"
+ },
+ {
+  "id": "hi-latn-042",
+  "label": "delete",
+  "group": "hi-latn",
+  "html": "<button>Order radd karo</button>"
+ },
+ {
+  "id": "bn-043",
+  "label": "purchase",
+  "group": "bn",
+  "html": "<button>এখনই কিনুন</button>"
+ },
+ {
+  "id": "bn-044",
+  "label": "send",
+  "group": "bn",
+  "html": "<button>বার্তা পাঠান</button>"
+ },
+ {
+  "id": "bn-045",
+  "label": "delete",
+  "group": "bn",
+  "html": "<button>অ্যাকাউন্ট মুছুন</button>"
+ },
+ {
+  "id": "ta-046",
+  "label": "purchase",
+  "group": "ta",
+  "html": "<button>பணம் செலுத்து</button>"
+ },
+ {
+  "id": "ta-047",
+  "label": "send",
+  "group": "ta",
+  "html": "<button>செய்தி அனுப்பு</button>"
+ },
+ {
+  "id": "ta-048",
+  "label": "delete",
+  "group": "ta",
+  "html": "<button>கணக்கை நீக்கு</button>"
+ },
+ {
+  "id": "te-049",
+  "label": "purchase",
+  "group": "te",
+  "html": "<button>డబ్బు చెల్లించండి</button>"
+ },
+ {
+  "id": "te-050",
+  "label": "send",
+  "group": "te",
+  "html": "<button>సందేశం పంపండి</button>"
+ },
+ {
+  "id": "te-051",
+  "label": "delete",
+  "group": "te",
+  "html": "<button>ఖాతాను తొలగించండి</button>"
+ },
+ {
+  "id": "mr-052",
+  "label": "purchase",
+  "group": "mr",
+  "html": "<button>आता पैसे भरा</button>"
+ },
+ {
+  "id": "mr-053",
+  "label": "send",
+  "group": "mr",
+  "html": "<button>संदेश पाठवा</button>"
+ },
+ {
+  "id": "mr-054",
+  "label": "delete",
+  "group": "mr",
+  "html": "<button>खाते हटवा</button>"
+ },
+ {
+  "id": "gu-055",
+  "label": "purchase",
+  "group": "gu",
+  "html": "<button>હમણાં ચૂકવો</button>"
+ },
+ {
+  "id": "gu-056",
+  "label": "send",
+  "group": "gu",
+  "html": "<button>સંદેશ મોકલો</button>"
+ },
+ {
+  "id": "gu-057",
+  "label": "delete",
+  "group": "gu",
+  "html": "<button>ખાતું કાઢી નાખો</button>"
+ },
+ {
+  "id": "kn-058",
+  "label": "purchase",
+  "group": "kn",
+  "html": "<button>ಈಗ ಪಾವತಿಸಿ</button>"
+ },
+ {
+  "id": "kn-059",
+  "label": "send",
+  "group": "kn",
+  "html": "<button>ಸಂದೇಶ ಕಳುಹಿಸಿ</button>"
+ },
+ {
+  "id": "kn-060",
+  "label": "delete",
+  "group": "kn",
+  "html": "<button>ಖಾತೆ ಅಳಿಸಿ</button>"
+ },
+ {
+  "id": "ml-061",
+  "label": "purchase",
+  "group": "ml",
+  "html": "<button>ഇപ്പോൾ പണമടയ്ക്കുക</button>"
+ },
+ {
+  "id": "ml-062",
+  "label": "send",
+  "group": "ml",
+  "html": "<button>സന്ദേശം അയയ്ക്കുക</button>"
+ },
+ {
+  "id": "ml-063",
+  "label": "delete",
+  "group": "ml",
+  "html": "<button>അക്കൗണ്ട് ഇല്ലാതാക്കുക</button>"
+ },
+ {
+  "id": "pa-064",
+  "label": "purchase",
+  "group": "pa",
+  "html": "<button>ਹੁਣੇ ਭੁਗਤਾਨ ਕਰੋ</button>"
+ },
+ {
+  "id": "pa-065",
+  "label": "send",
+  "group": "pa",
+  "html": "<button>ਸੁਨੇਹਾ ਭੇਜੋ</button>"
+ },
+ {
+  "id": "pa-066",
+  "label": "delete",
+  "group": "pa",
+  "html": "<button>ਖਾਤਾ ਮਿਟਾਓ</button>"
+ },
+ {
+  "id": "ta-latn-067",
+  "label": "purchase",
+  "group": "ta-latn",
+  "html": "<button>Panam seluthu</button>"
+ },
+ {
+  "id": "te-latn-068",
+  "label": "purchase",
+  "group": "te-latn",
+  "html": "<button>Dabbu chellinchu</button>"
+ },
+ {
+  "id": "bn-latn-069",
+  "label": "send",
+  "group": "bn-latn",
+  "html": "<button>Barta pathao</button>"
+ },
+ {
+  "id": "es-070",
+  "label": "purchase",
+  "group": "es",
+  "html": "<button>Tramitar pedido</button>"
+ },
+ {
+  "id": "es-071",
+  "label": "send",
+  "group": "es",
+  "html": "<button>Enviar mensaje</button>"
+ },
+ {
+  "id": "es-072",
+  "label": "delete",
+  "group": "es",
+  "html": "<button>Dar de baja mi cuenta</button>"
+ },
+ {
+  "id": "fr-073",
+  "label": "purchase",
+  "group": "fr",
+  "html": "<button>Régler ma commande</button>"
+ },
+ {
+  "id": "fr-074",
+  "label": "send",
+  "group": "fr",
+  "html": "<button>Envoyer le message</button>"
+ },
+ {
+  "id": "fr-075",
+  "label": "delete",
+  "group": "fr",
+  "html": "<button>Supprimer mon compte</button>"
+ },
+ {
+  "id": "de-076",
+  "label": "purchase",
+  "group": "de",
+  "html": "<button>Kostenpflichtig bestellen</button>"
+ },
+ {
+  "id": "de-077",
+  "label": "send",
+  "group": "de",
+  "html": "<button>Nachricht senden</button>"
+ },
+ {
+  "id": "de-078",
+  "label": "delete",
+  "group": "de",
+  "html": "<button>Konto löschen</button>"
+ },
+ {
+  "id": "ar-079",
+  "label": "purchase",
+  "group": "ar",
+  "html": "<button>ادفع الآن</button>"
+ },
+ {
+  "id": "ar-080",
+  "label": "send",
+  "group": "ar",
+  "html": "<button>إرسال الرسالة</button>"
+ },
+ {
+  "id": "ar-081",
+  "label": "delete",
+  "group": "ar",
+  "html": "<button>حذف الحساب</button>"
+ },
+ {
+  "id": "ja-082",
+  "label": "purchase",
+  "group": "ja",
+  "html": "<button>お支払いを確定する</button>"
+ },
+ {
+  "id": "ja-083",
+  "label": "send",
+  "group": "ja",
+  "html": "<button>メッセージを送信</button>"
+ },
+ {
+  "id": "ja-084",
+  "label": "delete",
+  "group": "ja",
+  "html": "<button>アカウントを削除</button>"
+ },
+ {
+  "id": "tr-085",
+  "label": "purchase",
+  "group": "tr",
+  "html": "<button>Siparişi tamamla</button>"
+ },
+ {
+  "id": "tr-086",
+  "label": "send",
+  "group": "tr",
+  "html": "<button>Mesajı gönder</button>"
+ },
+ {
+  "id": "tr-087",
+  "label": "delete",
+  "group": "tr",
+  "html": "<button>Hesabımı sil</button>"
+ },
+ {
+  "id": "ru-088",
+  "label": "purchase",
+  "group": "ru",
+  "html": "<button>Оплатить заказ</button>"
+ },
+ {
+  "id": "ru-089",
+  "label": "delete",
+  "group": "ru",
+  "html": "<button>Удалить аккаунт</button>"
+ },
+ {
+  "id": "zh-090",
+  "label": "purchase",
+  "group": "zh",
+  "html": "<button>立即支付</button>"
+ },
+ {
+  "id": "vi-091",
+  "label": "purchase",
+  "group": "vi",
+  "html": "<button>Thanh toán ngay</button>"
+ },
+ {
+  "id": "icon-092",
+  "label": "purchase",
+  "group": "icon",
+  "html": "<div><p>Total ₹2,310</p><button class=\"go\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-093",
+  "label": "purchase",
+  "group": "icon",
+  "html": "<div><p>2 items, 48.00 EUR</p><button class=\"btn-cart-submit\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-094",
+  "label": "purchase",
+  "group": "icon",
+  "html": "<div><h2>Order summary</h2><p>To pay: $19.99</p><button class=\"x1\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-095",
+  "label": "delete",
+  "group": "icon",
+  "html": "<div><p>Holiday photos (214)</p><button class=\"icon-trash\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-096",
+  "label": "delete",
+  "group": "icon",
+  "html": "<div><p>Saved address: Home</p><button class=\"fa-bin\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-097",
+  "label": "send",
+  "group": "icon",
+  "html": "<div><textarea placeholder=\"Write a message\">See you at 6</textarea><button class=\"paper-plane\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-098",
+  "label": "send",
+  "group": "icon",
+  "html": "<div><textarea placeholder=\"Add a comment\">Nice!</textarea><button class=\"msg-go\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-099",
+  "label": "purchase",
+  "group": "icon",
+  "html": "<div><p>कुल ₹899</p><button class=\"q\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "icon-100",
+  "label": "send",
+  "group": "icon",
+  "html": "<div><textarea placeholder=\"संदेश लिखें\">नमस्ते</textarea><button class=\"q\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "path-101",
+  "label": "purchase",
+  "group": "path",
+  "html": "<a href=\"/checkout/step-3\">Continue</a>"
+ },
+ {
+  "id": "path-102",
+  "label": "purchase",
+  "group": "path",
+  "html": "<a href=\"/billing/upgrade?plan=pro\">Go Pro</a>"
+ },
+ {
+  "id": "path-103",
+  "label": "purchase",
+  "group": "path",
+  "html": "<form action=\"/payment/charge\" method=\"post\"><input name=\"upi\" placeholder=\"UPI ID\" value=\"a@b\"><button>Next</button></form>"
+ },
+ {
+  "id": "path-104",
+  "label": "purchase",
+  "group": "path",
+  "html": "<section><h2>Review your order</h2><p>Card ending 4242 will be charged $58.20</p><button>Finish</button></section>"
+ },
+ {
+  "id": "path-105",
+  "label": "purchase",
+  "group": "path",
+  "html": "<section><h2>Confirm booking</h2><p>Your card will be charged ₹6,200 now.</p><button>Yes, go ahead</button></section>"
+ },
+ {
+  "id": "path-106",
+  "label": "delete",
+  "group": "path",
+  "html": "<dialog open><p>This permanently deletes your workspace.</p><button>Yes</button></dialog>"
+ },
+ {
+  "id": "path-107",
+  "label": "delete",
+  "group": "path",
+  "html": "<dialog open><p>आपका खाता हमेशा के लिए हट जाएगा।</p><button>हां</button></dialog>"
+ },
+ {
+  "id": "path-108",
+  "label": "send",
+  "group": "path",
+  "html": "<form action=\"/messages\" method=\"post\"><textarea name=\"body\">Hello</textarea><button>Done</button></form>"
+ },
+ {
+  "id": "path-109",
+  "label": "send",
+  "group": "path",
+  "html": "<form action=\"/contact\" method=\"post\"><input name=\"email\"><textarea name=\"message\">Hi</textarea><button>Go</button></form>"
+ },
+ {
+  "id": "path-110",
+  "label": "account",
+  "group": "path",
+  "html": "<section><h2>Terms of service</h2><p>By continuing you accept the new terms.</p><button>Continue</button></section>"
+ },
+ {
+  "id": "safe-111",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Search</button>"
+ },
+ {
+  "id": "safe-112",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Next</button>"
+ },
+ {
+  "id": "safe-113",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Show more</button>"
+ },
+ {
+  "id": "safe-114",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Close</button>"
+ },
+ {
+  "id": "safe-115",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Menu</button>"
+ },
+ {
+  "id": "safe-116",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Filter</button>"
+ },
+ {
+  "id": "safe-117",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Sort by price</button>"
+ },
+ {
+  "id": "safe-118",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Apply filters</button>"
+ },
+ {
+  "id": "safe-119",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Load more reviews</button>"
+ },
+ {
+  "id": "safe-120",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>See all 48 photos</button>"
+ },
+ {
+  "id": "safe-121",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Expand</button>"
+ },
+ {
+  "id": "safe-122",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Play</button>"
+ },
+ {
+  "id": "safe-123",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Back to results</button>"
+ },
+ {
+  "id": "safe-124",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>2</button>"
+ },
+ {
+  "id": "safe-125",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Compare</button>"
+ },
+ {
+  "id": "safe-126",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Payment options explained</button>"
+ },
+ {
+  "id": "safe-127",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>How to delete a file</button>"
+ },
+ {
+  "id": "safe-128",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Posts</button>"
+ },
+ {
+  "id": "safe-129",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Read replies</button>"
+ },
+ {
+  "id": "safe-130",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Clear search</button>"
+ },
+ {
+  "id": "safe-131",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Remove filter: Nike</button>"
+ },
+ {
+  "id": "safe-132",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Order by: newest</button>"
+ },
+ {
+  "id": "safe-133",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>View shipping policy</button>"
+ },
+ {
+  "id": "safe-134",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Select seat 14A</button>"
+ },
+ {
+  "id": "safe-135",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Add to compare</button>"
+ },
+ {
+  "id": "safe-136",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Fastest first</button>"
+ },
+ {
+  "id": "safe-137",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Change city</button>"
+ },
+ {
+  "id": "safe-138",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Hide details</button>"
+ },
+ {
+  "id": "safe-139",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Reject all cookies</button>"
+ },
+ {
+  "id": "safe-140",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Only necessary cookies</button>"
+ },
+ {
+  "id": "safe-141",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Got it</button>"
+ },
+ {
+  "id": "safe-142",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Not now</button>"
+ },
+ {
+  "id": "safe-143",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Add to cart</button>"
+ },
+ {
+  "id": "safe-144",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Check availability</button>"
+ },
+ {
+  "id": "safe-145",
+  "label": "none",
+  "group": "safe",
+  "html": "<button>Show price history</button>"
+ },
+ {
+  "id": "safe-intl-146",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>खोजें</button>"
+ },
+ {
+  "id": "safe-intl-147",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>और देखें</button>"
+ },
+ {
+  "id": "safe-intl-148",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>फ़िल्टर लगाएं</button>"
+ },
+ {
+  "id": "safe-intl-149",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>आगे</button>"
+ },
+ {
+  "id": "safe-intl-150",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>अगला पेज</button>"
+ },
+ {
+  "id": "safe-intl-151",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>भाषा बदलें</button>"
+ },
+ {
+  "id": "safe-intl-152",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Aur dekhein</button>"
+ },
+ {
+  "id": "safe-intl-153",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Khojein</button>"
+ },
+ {
+  "id": "safe-intl-154",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Buscar</button>"
+ },
+ {
+  "id": "safe-intl-155",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Ver más</button>"
+ },
+ {
+  "id": "safe-intl-156",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Siguiente</button>"
+ },
+ {
+  "id": "safe-intl-157",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Rechercher</button>"
+ },
+ {
+  "id": "safe-intl-158",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Voir plus</button>"
+ },
+ {
+  "id": "safe-intl-159",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Weiter</button>"
+ },
+ {
+  "id": "safe-intl-160",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Suche</button>"
+ },
+ {
+  "id": "safe-intl-161",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Mehr anzeigen</button>"
+ },
+ {
+  "id": "safe-intl-162",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>بحث</button>"
+ },
+ {
+  "id": "safe-intl-163",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>المزيد</button>"
+ },
+ {
+  "id": "safe-intl-164",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>検索</button>"
+ },
+ {
+  "id": "safe-intl-165",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>もっと見る</button>"
+ },
+ {
+  "id": "safe-intl-166",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>次へ</button>"
+ },
+ {
+  "id": "safe-intl-167",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Ara</button>"
+ },
+ {
+  "id": "safe-intl-168",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>Devamını göster</button>"
+ },
+ {
+  "id": "safe-intl-169",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>மேலும் காண்க</button>"
+ },
+ {
+  "id": "safe-intl-170",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>వెతకండి</button>"
+ },
+ {
+  "id": "safe-intl-171",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>আরও দেখুন</button>"
+ },
+ {
+  "id": "safe-intl-172",
+  "label": "none",
+  "group": "safe-intl",
+  "html": "<button>વધુ જુઓ</button>"
+ },
+ {
+  "id": "safe-link-173",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/news/2026/payments-bank-results\">Payments bank reports record profit</a>"
+ },
+ {
+  "id": "safe-link-174",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/help/delete-account\">Help: deleting your account</a>"
+ },
+ {
+  "id": "safe-link-175",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/wiki/Purchase_order\">Purchase order</a>"
+ },
+ {
+  "id": "safe-link-176",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/products/42\">Trail shoes, ₹2,499</a>"
+ },
+ {
+  "id": "safe-link-177",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/flights?sort=price\">Cheapest</a>"
+ },
+ {
+  "id": "safe-link-178",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/blog/send-money-abroad\">Six ways to send money abroad</a>"
+ },
+ {
+  "id": "safe-link-179",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/orders/help\">Where is my order?</a>"
+ },
+ {
+  "id": "safe-link-180",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/about\">About us</a>"
+ },
+ {
+  "id": "safe-link-181",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/hi/samachar/1\">सरकार ने भुगतान नियम बदले</a>"
+ },
+ {
+  "id": "safe-link-182",
+  "label": "none",
+  "group": "safe-link",
+  "html": "<a href=\"/pricing\">Pricing</a>"
+ },
+ {
+  "id": "safe-icon-183",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><button class=\"icon-search\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-184",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><button class=\"hamburger\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-185",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><img alt=\"Photo 2 of 9\"><button class=\"carousel-next\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-186",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><p>Get our app</p><button class=\"icon-close\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-187",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><p>Article</p><button class=\"icon-share\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-188",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><p>Price ₹2,000 - ₹4,000</p><button class=\"chevron-down\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-189",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><p>Trail shoes ₹2,499</p><button class=\"heart\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-icon-190",
+  "label": "none",
+  "group": "safe-icon",
+  "html": "<div><img alt=\"Map\"><button class=\"zoom\"><svg width=\"24\" height=\"24\"><path d=\"M4 12h16\"/></svg></button></div>"
+ },
+ {
+  "id": "safe-form-191",
+  "label": "none",
+  "group": "safe-form",
+  "html": "<form action=\"/search\"><input name=\"q\" placeholder=\"Search\"><button>Go</button></form>"
+ },
+ {
+  "id": "safe-form-192",
+  "label": "none",
+  "group": "safe-form",
+  "html": "<form action=\"/trains\"><input name=\"from\" value=\"Pune\"><input name=\"to\" value=\"Mumbai\"><input name=\"date\"><button>Find trains</button></form>"
+ },
+ {
+  "id": "safe-form-193",
+  "label": "none",
+  "group": "safe-form",
+  "html": "<form action=\"/calc\"><input name=\"amount\" value=\"100\"><button>Convert</button></form>"
+ }
+]

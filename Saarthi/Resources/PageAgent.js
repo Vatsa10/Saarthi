@@ -781,6 +781,34 @@
     return { ok: true, title: document.title, url: location.href, text };
   }
 
+  // What a second opinion on a press needs to know: the control and its surroundings. `key` names the control for a cache.
+  function pressContext(target) {
+    const { el, err } = resolve(target);
+    if (err) return err;
+    const t = actionable(el), role = roleOf(t);
+    if (role === 'textbox' || role === 'searchbox') return { ok: true, key: '', text: '' };
+    const own = nameOf(t) || textOf(t);
+    let around = '', n = t;
+    for (let i = 0; i < 6 && (n = parentOf(n)); i++) {
+      if (tagOf(n) === 'body') { if (!around && textOf(n).length <= 95) around = textOf(n); break; }
+      const s = textOf(n);
+      if (s) around = s;
+      if (around.length > own.length + 40) break;
+    }
+    const form = t.form || closest(t, x => tagOf(x) === 'form');
+    const link = closest(t, x => tagOf(x) === 'a' && x.hasAttribute('href'));
+    const fields = form ? [...form.elements] : n && n.querySelectorAll ? [...n.querySelectorAll('input, textarea, select')] : [];
+    const said = [
+      ['control', (role || 'element') + ' ' + quote(own)],
+      ['attributes', ['type', 'name', 'id', 'class', 'title', 'data-testid'].map(a => t.getAttribute(a) && a + '=' + clean(t.getAttribute(a), 60)).filter(Boolean).join(' ')],
+      ['link', link ? clean(link.getAttribute('href'), 200) : ''],
+      ['form', form ? (form.getAttribute('method') || 'get') + ' ' + clean(actionOf(form, t), 200) : ''],
+      ['fields', fields.filter(f => !BUTTON_TYPES.has(f.type) && f.type !== 'hidden' && tagOf(f) !== 'button').slice(0, 8).map(f => nameOf(f) || f.name || f.type).join(', ')],
+      ['nearby text', clean(around, 300)],
+    ].filter(p => p[1]).map(p => p[0] + ': ' + p[1]).join('\n');
+    return { ok: true, key: said, text: said };
+  }
+
   function clearHighlight() {
     const o = document.getElementById(OVERLAY_ID);
     if (o) o.remove();
@@ -816,6 +844,7 @@
     describe: json(ref => { const el = byRef(ref); return el ? { ok: true, ...info(el) } : STALE; }),
     describeActive: json(() => { const el = active(); return el ? { ok: true, ...info(el) } : { ok: false, error: 'no field is focused; click the field first' }; }),
     riskOf: json(target => { const { el, err } = resolve(target); if (err) return err; const r = risk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : nameOf(actionable(el)), token: token(r) }; }),
+    pressContext: json(pressContext),
     urlRisk: json(url => ({ ok: true, category: urlRisk(url) })),
     riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', token: token(r || null) }; }),
     quietMs: json(() => ({ ok: true, ms: performance.now() - lastMutation })),

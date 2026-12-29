@@ -49,6 +49,8 @@ final class AppState {
         final class Box { weak var loop: AgentLoop? }
         let box = Box()
         let executor = ToolExecutor(tabs: tabs, permissions: permissions, find: FindTool(client: client) { box.loop?.addUsage($0) })
+        let decisions = settings.mock ? nil : HaikuDecisions(client: client) { box.loop?.addUsage($0, decision: true) }
+        executor.decisions = decisions
         executor.javascriptEnabled = { settings.allowJavaScript }
         let loop = AgentLoop(client: client, tools: executor, permissions: permissions, store: ChatStore(), config: .init(
             model: { Self.model(settings) },

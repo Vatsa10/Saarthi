@@ -16,6 +16,9 @@ final class ToolExecutor: ToolRunning {
     let permissions: PermissionManager
     let find: FindTool
     var javascriptEnabled: () -> Bool = { false }
+    /// Only adds caution. Nil in tests, and wherever only the rules should count.
+    var decisions: DecisionModel?
+    private var opinions: [String: String] = [:]
     /// Short present-tense line for the status bar.
     var onStatus: (String) -> Void = { _ in }
 
@@ -253,6 +256,31 @@ final class ToolExecutor: ToolRunning {
         return risk.token
     }
 
+    /// Asks the decision layer about a press that the rules let pass. Returns true when the user approved it on a card.
+    private func secondOpinion(_ t: BrowserTab, _ bridge: PageBridge, _ target: Any, name: String) async throws -> Bool {
+        guard let decisions, let c = try? await bridge.call("pressContext", [target]), let text = c["text"]?.string, !text.isEmpty else { return false }
+        let key = "\(t.host ?? "")\n\(text)"
+        var category = opinions[key]
+        if category == nil, let d = await decisions.decide(.click, context: "site: \(t.host ?? "")\n" + text) {
+            // Two different answers count as the cautious one.
+            category = d.choice != "none" ? d.choice : d.other ?? "none"
+            opinions[key] = category
+        }
+        try Task.checkCancellation()
+        guard let category, category != "none" else { return false }
+        try alone()
+        let host = t.host
+        onStatus("Waiting for your approval")
+        let ok = await permissions.approve(Risk(category: category, name: name), host: host ?? "this page")
+        try Task.checkCancellation()
+        if !ok { throw ToolError(message: "the user denied \"\(name)\"") }
+        // The page may have changed while the card was open.
+        guard t.host == host, let now = try? await bridge.call("pressContext", [target]), now["text"]?.string == text else {
+            throw ToolError(message: "the target changed while waiting for approval; read the page again")
+        }
+        return true
+    }
+
     /// Runs a page function that may answer `needsApproval` when the target is, or has become, risky.
     private func guarded(_ t: BrowserTab, _ token: String?, _ action: (Any) async throws -> JSONValue) async throws -> JSONValue {
         var v = try await action(token ?? NSNull())
@@ -436,9 +464,10 @@ final class ToolExecutor: ToolRunning {
             let risk = try checked(await bridge.call("riskOf", [target]))
             onStatus("Clicking \(risk["name"]?.string ?? "")")
             let token = try await approval(risk, t)
+            let asked = token == nil ? try await secondOpinion(t, bridge, target, name: risk["name"]?.string ?? "") : false
             try await flash(bridge, target)
             var r: JSONValue = .null
-            let receipt = try await act(t, bridge, approved: token != nil) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
+            let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
             if let point, receipt == "nothing visible changed" { misses.append(point) } else { misses = [] }
             focused = ["textbox", "searchbox", "combobox"].contains(r["role"]?.string ?? "")
             return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]

@@ -62,12 +62,18 @@ final class AnthropicClient {
     /// A request without streaming. Returns the text and its usage.
     @MainActor
     func complete(_ body: JSONValue, retries: Int = 4, beforeAttempt: () async throws -> Void = {}) async throws -> (text: String, usage: Usage) {
+        let m = try await message(body, retries: retries, beforeAttempt: beforeAttempt)
+        return (m.content.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }.joined(), m.usage)
+    }
+
+    /// The same, with every content block.
+    @MainActor
+    func message(_ body: JSONValue, retries: Int = 4, beforeAttempt: () async throws -> Void = {}) async throws -> (content: [JSONValue], usage: Usage) {
         try await retrying(retries, beforeAttempt: beforeAttempt) {
             let (data, response) = try await self.session.data(for: self.request(body))
             if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw Self.failure(http, data, body) }
             let v = try JSONValue.parse(data)
-            let text = (v["content"]?.array ?? []).filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }.joined()
-            return (text, Usage(v["usage"]))
+            return (v["content"]?.array ?? [], Usage(v["usage"]))
         }
     }
 

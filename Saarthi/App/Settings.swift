@@ -19,7 +19,8 @@ final class Settings {
 
     @ObservationIgnored let baseURL: URL
     @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private let mock: Bool
+    /// Requests go to a scripted server.
+    @ObservationIgnored let mock: Bool
 
     init() {
         model = defaults.string(forKey: "model") ?? "claude-sonnet-5-6"

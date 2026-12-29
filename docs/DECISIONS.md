@@ -52,3 +52,5 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Ninety seconds.** Every question, in the app too, counts as no after 90 seconds. The model is told that nobody answered, not that the user refused.
 - **Notifications are off until turned on in Settings**, so that iOS asks for its permission only when the user wants them. Plans and scripts have no Allow button there, because they have to be read first.
 - **Voice.** Recognition runs on the phone when the language allows it. A spoken task waits in the message field for Send; only whole commands such as "go back" run at once, and only opening a named site starts before the sentence ends.
+- **Decision layer: forced tool, not structured output.** Both work on Haiku 5.5. In four calls each, the forced tool answered in about 1.1 s and structured output in about 1.55 s. The time limit is 2.5 s, so speed decided.
+- **Decision layer: one answer of two.** When one of the two requests fails, the other answer counts. When both fail, only the rules count.

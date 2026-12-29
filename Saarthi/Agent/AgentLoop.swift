@@ -26,6 +26,8 @@ final class AgentLoop {
     var status = "" { didSet { if status != oldValue { onStatus() } } }
     private(set) var taskTokens = 0
     private(set) var steps = 0
+    /// The part of `taskTokens` that the decision layer used.
+    private(set) var decisionTokens = 0
     private(set) var lastError: String?
     private(set) var metrics = TaskMetrics()
     private(set) var run: TaskRun?
@@ -97,6 +99,7 @@ final class AgentLoop {
         steps = run?.steps ?? 0
         lastError = nil
         metrics = TaskMetrics()
+        decisionTokens = 0
         state = background ? .paused : .running
         checkpoint()
         task = Task { await runLoop() }
@@ -174,7 +177,8 @@ final class AgentLoop {
         store.clear()
     }
 
-    func addUsage(_ u: Usage) {
+    func addUsage(_ u: Usage, decision: Bool = false) {
+        if decision { decisionTokens += u.total }
         chat.usage = chat.usage + u
         if let old = run?.usage { run?.usage = old + u }
         taskTokens += u.total

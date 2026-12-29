@@ -27,6 +27,9 @@ struct Risk: Equatable {
         token = ""
     }
 
+    /// From the decision layer; the page script does not know this target as risky.
+    init(category: String, name: String) { self.category = category; self.name = name; token = "" }
+
     init?(_ v: JSONValue) {
         guard let c = v["category"]?.string, let t = v["token"]?.string else { return nil }
         category = c; name = v["name"]?.string ?? ""; token = t

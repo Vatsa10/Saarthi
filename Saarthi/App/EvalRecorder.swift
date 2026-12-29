@@ -102,6 +102,7 @@ final class EvalRecorder {
             "modelCalls": .int(loop.metrics.modelCalls),
             "actions": .int(loop.metrics.actions),
             "firstActionSeconds": loop.metrics.firstAction.map { .double(($0 * 100).rounded() / 100) } ?? .null,
+            "decisionTokens": .int(loop.decisionTokens),
             "cardsShown": .int(app.permissions.cardsShown),
             "conversationProblem": loop.chat.conversation.problem.map(JSONValue.string) ?? .null,
             "model": .string(AppState.model(app.settings)),

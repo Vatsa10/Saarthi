@@ -490,4 +490,42 @@ final class PageTests: XCTestCase {
         let next = try await run("computer", ["action": "left_click", "ref": .string(start)])
         XCTAssertTrue(next.isError && next.text.contains("read the page before acting"), next.text)
     }
+
+    // MARK: - Decision layer
+
+    func testSecondOpinionOnlyAddsCaution() async throws {
+        let model = FakeDecisions()
+        try await open("decision")
+        executor.decisions = model
+        let t = try await run("read_page", [:]).text
+        let odd = try ref("Zatwierdź", t)
+        // Risky by the model alone: a card, and the user says no.
+        model.answers["click"] = Decision(choice: "none", agreed: false, other: "purchase")
+        async let denied = run("computer", ["action": "left_click", "ref": .string(odd)])
+        try await eventually("card") { self.permissions.card != nil }
+        guard case .risk(let r, _) = permissions.card?.kind else { return XCTFail("a risk card") }
+        XCTAssertEqual(r.category, "purchase")
+        permissions.answer(.deny)
+        let d = try await denied
+        XCTAssertTrue(d.isError && d.text.contains("denied"), d.text)
+        // The answer is kept for the same control.
+        let asked = model.asked.count
+        async let approved = run("computer", ["action": "left_click", "ref": .string(odd)])
+        try await eventually("card") { self.permissions.card != nil }
+        permissions.answer(.approve)
+        let a = try await approved
+        XCTAssertFalse(a.isError, a.text)
+        XCTAssertEqual(model.asked.count, asked)
+        // It cannot clear what the rules flag.
+        model.answers["click"] = Decision(choice: "none", agreed: true)
+        async let pay = run("computer", ["action": "left_click", "ref": .string(try ref("Pay now", t))])
+        try await eventually("card") { self.permissions.card != nil }
+        permissions.answer(.deny)
+        _ = try await pay
+        XCTAssertEqual(model.asked.count, asked, "the rules decide first")
+        // No answer: the rules alone.
+        model.answers["click"] = .some(nil)
+        let plain = try await run("computer", ["action": "left_click", "ref": .string(try ref("Show map", t))])
+        XCTAssertFalse(plain.isError, plain.text)
+    }
 }
