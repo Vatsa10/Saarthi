@@ -1,0 +1,61 @@
+import XCTest
+@testable import Saarthi
+
+@MainActor
+final class PermissionTests: XCTestCase {
+    private func answering(_ p: PermissionManager, _ a: Answer, _ ask: @escaping () async -> Bool) async throws -> Bool {
+        let t = Task { await ask() }
+        try await eventually("card") { p.card != nil }
+        p.answer(a)
+        return await t.value
+    }
+
+    func testAlwaysIsStoredAndOnceIsNot() async throws {
+        let d = freshDefaults()
+        let p = PermissionManager(defaults: d)
+        let a = try await answering(p, .always) { await p.allow(host: "a.com", action: "read a.com") }
+        let b = try await answering(p, .once) { await p.allow(host: "b.com", action: "read b.com") }
+        XCTAssertTrue(a && b)
+        XCTAssertTrue(p.isGranted("b.com"))
+        p.beginTask()
+        XCTAssertTrue(p.isGranted("a.com"))
+        XCTAssertFalse(p.isGranted("b.com"))
+        XCTAssertTrue(PermissionManager(defaults: d).isGranted("a.com"))
+        p.revoke("a.com")
+        XCTAssertFalse(PermissionManager(defaults: d).isGranted("a.com"))
+    }
+
+    func testPlanGrantsItsHostsForTheChat() async throws {
+        let p = PermissionManager(mode: .plan, defaults: freshDefaults())
+        let ok = try await answering(p, .approve) { await p.approvePlan(domains: ["www.a.com", "https://b.com/x"], steps: ["go"]) == nil }
+        XCTAssertTrue(ok)
+        p.beginTask()
+        XCTAssertTrue(p.isGranted("a.com") && p.isGranted("b.com"))
+        XCTAssertFalse(p.isGranted("c.com"))
+        p.beginChat()
+        XCTAssertFalse(p.isGranted("a.com"))
+    }
+
+    func testAutoGrantsSitesAndPlansButNotRisks() async throws {
+        let p = PermissionManager(mode: .auto, defaults: freshDefaults())
+        let site = await p.allow(host: "anything.example", action: "read")
+        let plan = await p.approvePlan(domains: ["x.com"], steps: [])
+        XCTAssertTrue(site)
+        XCTAssertNil(plan)
+        XCTAssertEqual(p.cardsShown, 0)
+        let risk = Risk(["category": "purchase", "name": "Pay", "token": "purchase|Pay"])!
+        let approved = try await answering(p, .deny) { await p.approve(risk, host: "x.com") }
+        XCTAssertFalse(approved)
+        XCTAssertEqual(p.cardsShown, 1)
+    }
+
+    func testHostsAndAddresses() {
+        XCTAssertEqual(Host.of(URL(string: "https://WWW.Example.com/a")), "example.com")
+        XCTAssertEqual(AddressInput.url("example.com")?.absoluteString, "https://example.com")
+        XCTAssertEqual(AddressInput.url("cheap flights")?.host(), "duckduckgo.com")
+        XCTAssertNil(AddressInput.webURL("javascript://x/%0aalert(1)"))
+        XCTAssertNil(AddressInput.webURL("file:///etc/passwd"))
+        XCTAssertEqual(FindTool.refs("Here: [\"ref_1\", \"ref_2\"]"), ["ref_1", "ref_2"])
+        XCTAssertEqual(FindTool.refs("none"), [])
+    }
+}

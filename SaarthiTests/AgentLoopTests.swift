@@ -1,0 +1,193 @@
+import XCTest
+@testable import Saarthi
+
+@MainActor
+final class AgentLoopTests: XCTestCase {
+    private var tools: FakeTools!
+    private var permissions: PermissionManager!
+    private var loop: AgentLoop!
+    private var budget = 0
+
+    private func make(_ mode: PermissionMode, _ replies: [StubProtocol.Reply]) {
+        StubProtocol.reset(replies)
+        tools = FakeTools()
+        permissions = PermissionManager(mode: mode, defaults: freshDefaults())
+        let client = AnthropicClient(protocolClasses: [StubProtocol.self], sleep: { _ in }) { .init(baseURL: URL(string: "https://api.test")!, apiKey: "k") }
+        loop = AgentLoop(client: client, tools: tools, permissions: permissions,
+                         store: ChatStore(url: FileManager.default.temporaryDirectory.appending(path: "loop-\(UUID()).json")),
+                         config: .init(model: { "m" }, tokenBudget: { [unowned self] in budget }, javascript: { false }, context: { "<ctx>" }))
+    }
+    private func assertValid(_ line: UInt = #line) {
+        XCTAssertNil(loop.chat.conversation.problem, line: line)
+        XCTAssertTrue(loop.chat.conversation.pendingToolCalls.isEmpty, line: line)
+    }
+    private func toolStep(_ i: Int, input: JSONValue? = nil, tokens: Int = 10) -> StubProtocol.Reply {
+        SSE.message([SSE.thinking, SSE.tool("t\(i)", "read_page", input ?? ["n": .int(i)])], stop: "tool_use", input: tokens)
+    }
+    private let end = SSE.message([SSE.text("done")], stop: "end_turn")
+
+    func testToolRoundTripSendsThinkingBackUnchanged() async {
+        make(.ask, [toolStep(1), end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(tools.calls.count, 1)
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        XCTAssertEqual(StubProtocol.requests[1]["messages"]?.array?[1]["content"]?.array?.first, SSE.thinking)
+        XCTAssertEqual(StubProtocol.requests[0]["system"], StubProtocol.requests[1]["system"])
+        XCTAssertEqual(loop.state, .idle)
+        assertValid()
+    }
+
+    func testStopMidStreamDiscardsTheReply() async throws {
+        make(.ask, [SSE.message([SSE.text("partial")], stop: nil)])
+        StubProtocol.hang = true
+        loop.send("go")
+        try await eventually("streamed text") { self.loop.streaming == "partial" }
+        loop.stop()
+        await loop.finished()
+        XCTAssertEqual(loop.chat.conversation.messages.count, 1)
+        XCTAssertEqual(loop.state, .idle)
+        assertValid()
+    }
+
+    func testStopMidTool() async throws {
+        make(.ask, [toolStep(1)])
+        tools.handler = { _ in try await Task.sleep(nanoseconds: 60_000_000_000); return "" }
+        loop.send("go")
+        try await eventually("tool start") { self.tools.calls.count == 1 }
+        loop.stop()
+        await loop.finished()
+        XCTAssertEqual(loop.chat.conversation.toolResults.first?.text, "Stopped by the user.")
+        assertValid()
+        StubProtocol.reset([end])
+        loop.send("carry on")
+        await loop.finished()
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        assertValid()
+    }
+
+    func testStopWhileACardIsOpen() async throws {
+        make(.ask, [toolStep(1)])
+        tools.handler = { [unowned self] _ in _ = await permissions.allow(host: "a.com", action: "read a.com"); try Task.checkCancellation(); return "" }
+        loop.send("go")
+        try await eventually("card") { self.permissions.card != nil }
+        loop.stop()
+        await loop.finished()
+        XCTAssertNil(permissions.card)
+        assertValid()
+    }
+
+    func testMaxTokensDropsTheCutOffToolCall() async {
+        let cut = StubProtocol.Reply(body: SSE.line(["type": "content_block_start", "index": 0, "content_block": SSE.tool("t", "navigate")])
+            + SSE.line(["type": "content_block_delta", "index": 0, "delta": ["type": "input_json_delta", "partial_json": "{\"ur"]])
+            + SSE.line(["type": "message_delta", "delta": ["stop_reason": "max_tokens"]]) + SSE.line(["type": "message_stop"]))
+        make(.ask, [cut, end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertTrue(tools.calls.isEmpty)
+        XCTAssertEqual(loop.chat.conversation.messages[0].content.last, .text("Your reply was cut off. Continue."))
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        assertValid()
+    }
+
+    func testCheckInAfterFiftyStepsExceptInAuto() async throws {
+        let steps = (0..<51).map { toolStep($0) } + [end]
+        make(.ask, steps)
+        loop.send("go")
+        try await eventually("check-in") { self.permissions.card != nil }
+        XCTAssertEqual(tools.calls.count, 50)
+        permissions.answer(.deny)
+        await loop.finished()
+        assertValid()
+
+        make(.auto, steps)
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(tools.calls.count, 51)
+        XCTAssertEqual(permissions.cardsShown, 0)
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+    }
+
+    func testLoopGuardWarnsAtThreeAndStopsAtSix() async {
+        make(.auto, (0..<10).map { toolStep($0, input: ["same": 1]) })
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(tools.calls.count, 6)
+        let warned = loop.chat.conversation.toolResults.map { $0.text.contains("repeating yourself") }
+        XCTAssertEqual(warned, [false, false, true, true, true, true])
+        XCTAssertTrue(loop.lastError?.contains("6 times") == true)
+        assertValid()
+    }
+
+    func testLoopGuardResetsWhenTheResultChanges() async {
+        make(.auto, (0..<8).map { toolStep($0, input: ["same": 1]) } + [end])
+        var n = 0
+        tools.handler = { _ in n += 1; return "\(n / 2)" }
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(tools.calls.count, 8)
+        XCTAssertNil(loop.lastError)
+    }
+
+    func testAutoSummariseLeavesAValidConversation() async {
+        let summary = StubProtocol.Reply(body: #"{"content":[{"type":"text","text":"SUMMARY"}],"usage":{"input_tokens":5,"output_tokens":5}}"#)
+        make(.auto, [toolStep(1), toolStep(2, tokens: 200_000), toolStep(3, tokens: 160_000), summary, toolStep(4), end])
+        loop.send("the original task")
+        await loop.finished()
+        XCTAssertNil(loop.lastError)
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        let ask = StubProtocol.requests[3]
+        XCTAssertNil(ask["tools"])
+        XCTAssertEqual(ask["stream"], false)
+        let after = StubProtocol.requests[4]["messages"]?.array
+        XCTAssertEqual(after?.count, 1)
+        let text = after?.first?.text ?? ""
+        for part in ["the original task", "SUMMARY", "<ctx>"] { XCTAssertTrue(text.contains(part), part) }
+        XCTAssertEqual(StubProtocol.requests[4]["tools"], StubProtocol.requests[0]["tools"])
+        XCTAssertTrue(loop.chat.items.contains { $0.kind == .note && $0.text.contains("summarised") })
+        assertValid()
+    }
+
+    func testTokenBudgetPausesAndAsks() async throws {
+        budget = 100
+        make(.auto, [toolStep(1, tokens: 150), end])
+        loop.send("go")
+        try await eventually("budget card") { self.permissions.card != nil }
+        XCTAssertEqual(StubProtocol.requests.count, 1)
+        permissions.answer(.approve)
+        await loop.finished()
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+    }
+
+    func testRejectedKeyEndsTheRunAndOpensSettings() async {
+        make(.ask, [.init(status: 401, body: "{}")])
+        var opened = false
+        loop.onKeyRejected = { opened = true }
+        loop.send("go")
+        await loop.finished()
+        XCTAssertTrue(opened)
+        XCTAssertEqual(loop.lastError, "API key rejected")
+        assertValid()
+    }
+
+    func testStaleThinkingIsDroppedAndRetriedOnce() async {
+        let stale = StubProtocol.Reply(status: 400, body: #"{"error":{"type":"invalid_request_error","message":"messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation."}}"#)
+        make(.ask, [toolStep(1), stale, end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertFalse(StubProtocol.requests[2].text.contains("signature"))
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+    }
+
+    func testBackgroundHoldsToolsUntilReturn() async throws {
+        make(.ask, [toolStep(1), end])
+        loop.setBackground(true)
+        loop.send("go")
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(loop.state, .paused)
+        XCTAssertTrue(tools.calls.isEmpty)
+        loop.setBackground(false)
+        await loop.finished()
+        XCTAssertEqual(tools.calls.count, 1)
+    }
+}

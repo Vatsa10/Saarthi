@@ -1,0 +1,296 @@
+import WebKit
+import XCTest
+@testable import Saarthi
+
+/// PageAgent.js and ToolExecutor in a real web view, against the fixtures.
+@MainActor
+final class PageTests: XCTestCase {
+    private var tabs: TabManager!
+    private var permissions: PermissionManager!
+    private var executor: ToolExecutor!
+    private var bridge: PageBridge!
+    private var n = 0
+
+    private func open(_ name: String, host: String = "fixture.test", mode: PermissionMode = .auto) async throws {
+        tabs?.tabs.forEach { $0.webView.removeFromSuperview() }
+        tabs = TabManager()
+        permissions = PermissionManager(mode: mode, defaults: freshDefaults())
+        let client = AnthropicClient(protocolClasses: [StubProtocol.self], sleep: { _ in }) { .init(baseURL: URL(string: "https://api.test")!, apiKey: "k") }
+        executor = ToolExecutor(tabs: tabs, permissions: permissions, find: FindTool(client: client) { _ in })
+        let web = tabs.selected.webView
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        try XCTUnwrap(scene.windows.first).addSubview(web)
+        bridge = PageBridge(webView: web)
+        tabs.adoptSelected()
+        try await load(name, host: host)
+        executor.beginTask()
+    }
+    private func load(_ name: String, host: String) async throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "html", subdirectory: "fixtures"))
+        let web = tabs.selected.webView
+        web.loadHTMLString(try String(contentsOf: file, encoding: .utf8), baseURL: URL(string: "https://\(host)/\(name).html"))
+        try await eventually("page load") {
+            if web.isLoading { return false }
+            return (try? await self.bridge.call("state"))?["href"]?.string == "https://\(host)/\(name).html"
+        }
+    }
+    override func tearDown() async throws { tabs?.tabs.forEach { $0.webView.removeFromSuperview() } }
+
+    private func tree(_ filter: String = "interactive") async throws -> String {
+        try await bridge.call("readPage", [["filter": filter]])["tree"]?.string ?? ""
+    }
+    private func ref(_ label: String, _ tree: String) throws -> String {
+        let line = try XCTUnwrap(tree.split(separator: "\n").first { $0.contains(label) }, "\(label) not in\n\(tree)")
+        return String(try XCTUnwrap(line.firstMatch(of: /ref_\d+/)).output)
+    }
+    private func js(_ code: String) async throws -> String { try await bridge.pageScript("return \(code)") }
+    private func run(_ name: String, _ input: JSONValue) async throws -> ToolResult {
+        n += 1
+        return try await executor.run(ToolCall(id: "\(n)", name: name, input: input))
+    }
+    private func click(_ label: String) async throws -> ToolResult {
+        let t = try await run("read_page", [:])
+        return try await run("computer", ["action": "left_click", "ref": .string(try ref(label, t.text))])
+    }
+
+    // MARK: - Page script
+
+    func testTreeRolesNamesAndRefs() async throws {
+        try await open("form")
+        let t = try await tree()
+        for s in [#"document "Profile" url=https://fixture.test/form.html"#, #"heading "Edit profile" level=1"#, #"form "Profile""#, #"textbox "Name" [ref_"#,
+                  #"value="ada@example.com""#, #"combobox "Country" [ref_"#, #"option "India" selected"#, #"option "Nepal""#, #"checkbox "Newsletter" [ref_"#,
+                  #"button "Save" [ref_"#, "sensitive filled=yes", #"button "Sign in" [ref_"#] {
+            XCTAssertTrue(t.contains(s), "missing \(s) in\n\(t)")
+        }
+        XCTAssertFalse(t.contains("hunter2"))
+        let again = try await tree()
+        XCTAssertEqual(t, again, "refs must be stable")
+        let all = try await tree("all")
+        XCTAssertFalse(all.contains("hunter2"))
+        let small = try await bridge.call("readPage", [["maxChars": 50]])
+        XCTAssertTrue(small["error"]?.string?.contains("smaller depth") == true)
+    }
+
+    func testLinksAndStaticText() async throws {
+        try await open("links")
+        let t = try await tree("all")
+        XCTAssertTrue(t.contains(#"link "Profile form" [ref_1] href="form.html""#), t)
+        XCTAssertTrue(t.contains(#"text "Plain paragraph text.""#), t)
+        XCTAssertTrue(t.contains(#"navigation "Main""#), t)
+    }
+
+    func testFormInputDrivesTheStateObject() async throws {
+        try await open("form")
+        let name = try ref(#"textbox "Name""#, try await tree())
+        let r = try await bridge.call("formInput", [name, "Ada"])
+        XCTAssertEqual(r["ok"], true, r.text)
+        let state = try await js("state.name")
+        XCTAssertEqual(state, "\"Ada\"")
+        let select = try ref("combobox", try await tree())
+        _ = try await bridge.call("formInput", [select, "Nepal"])
+        let country = try await js("document.getElementById('country').value")
+        XCTAssertEqual(country, "\"np\"")
+        let bad = try await bridge.call("formInput", [select, "Atlantis"])
+        XCTAssertTrue(bad["error"]?.string?.contains("Sri Lanka") == true)
+        let box = try ref("checkbox", try await tree())
+        _ = try await bridge.call("formInput", [box, true])
+        let on = try await js("document.getElementById('news').checked")
+        XCTAssertEqual(on, "true")
+    }
+
+    func testPasswordIsRefusedEverywhere() async throws {
+        try await open("form")
+        let pw = try ref("sensitive", try await tree())
+        let r = try await bridge.call("formInput", [pw, "x"])
+        XCTAssertTrue(r["error"]?.string?.contains("sensitive") == true)
+        _ = try await js("(document.getElementById('password').focus(), 1)")
+        let typed = try await bridge.call("typeText", ["x"])
+        XCTAssertTrue(typed["error"]?.string?.contains("sensitive") == true, typed.text)
+        // A "show password" toggle does not make it readable.
+        _ = try await js("(document.getElementById('password').type = 'text', 1)")
+        let shown = try await tree()
+        XCTAssertFalse(shown.contains("hunter2"))
+    }
+
+    func testCoveredClick() async throws {
+        try await open("overlay")
+        let t = try await tree()
+        let go = try ref(#"button "Continue""#, t)
+        let blocked = try await bridge.call("click", [go, "left_click"])
+        XCTAssertTrue(blocked["error"]?.string?.hasPrefix("covered by ") == true, blocked.text)
+        XCTAssertTrue(blocked["error"]?.string?.contains(#"button "Accept cookies""#) == true, blocked.text)
+        // "Accept cookies" is not an account change.
+        let accept = try await bridge.call("click", [try ref("Accept cookies", t), "left_click"])
+        XCTAssertEqual(accept["ok"], true, accept.text)
+        let ok = try await bridge.call("click", [go, "left_click"])
+        XCTAssertEqual(ok["ok"], true, ok.text)
+        let out = try await js("document.getElementById('out').textContent")
+        XCTAssertEqual(out, "\"Continued\"")
+    }
+
+    func testShadowButton() async throws {
+        try await open("shadow")
+        let r = try await bridge.call("click", [try ref(#"button "Shadow button""#, try await tree()), "left_click"])
+        XCTAssertEqual(r["ok"], true, r.text)
+        let out = try await js("document.getElementById('out').textContent")
+        XCTAssertEqual(out, "\"Shadow clicked\"")
+    }
+
+    func testRiskRules() async throws {
+        try await open("risky")
+        var t = try await tree()
+        for (name, category) in [("Pay now", "purchase"), ("Delete account", "delete"), ("Search", nil)] as [(String, String?)] {
+            let r = try await bridge.call("riskOf", [try ref("\"\(name)\"", t)])
+            XCTAssertEqual(r["category"]?.string, category, name)
+        }
+        let human = try await bridge.call("click", [try ref("robot", t), "left_click"])
+        XCTAssertTrue(human["error"]?.string?.contains("human check") == true)
+        try await open("form")
+        t = try await tree()
+        let signIn = try await bridge.call("riskOf", [try ref("Sign in", t)])
+        XCTAssertEqual(signIn["category"]?.string, "account")
+        let save = try await bridge.call("riskOf", [try ref("Save", t)])
+        XCTAssertNil(save["category"]?.string)
+    }
+
+    // MARK: - Executor
+
+    func testCoordinateClickHitsTheSameButton() async throws {
+        try await open("risky")
+        let byRef = try await click(#""Search""#)
+        XCTAssertFalse(byRef.isError, byRef.text)
+        let first = try await js("out.textContent = ''")
+        XCTAssertEqual(first, "\"\"")
+        let shot = try await run("computer", ["action": "screenshot"])
+        guard case .image(let data)? = shot.content.first else { return XCTFail(shot.text) }
+        let image = try XCTUnwrap(UIImage(data: Data(base64Encoded: data)!))
+        XCTAssertEqual(image.size.width * image.scale, 780)
+        let t = try await tree()
+        let r = try await bridge.call("rectOf", [try ref(#""Search""#, t)])
+        let factor = 780 / Double(tabs.selected.webView.bounds.width)
+        let x = (r["x"]!.double! + r["w"]!.double! / 2) * factor, y = (r["y"]!.double! + r["h"]!.double! / 2) * factor
+        let byPoint = try await run("computer", ["action": "left_click", "coordinate": [.double(x), .double(y)]])
+        XCTAssertTrue(byPoint.text.contains(#"button "Search""#), byPoint.text)
+        let out = try await js("out.textContent")
+        XCTAssertEqual(out, "\"Searched\"")
+    }
+
+    func testAutoShowsNoSiteCardButRiskyClickStillAsks() async throws {
+        try await open("risky", mode: .auto)
+        let safe = try await click(#""Search""#)
+        XCTAssertFalse(safe.isError, safe.text)
+        XCTAssertEqual(permissions.cardsShown, 0)
+
+        async let denied = click("Pay now")
+        try await eventually("risk card") { self.permissions.card != nil }
+        guard case .risk(let risk, _)? = permissions.card?.kind else { return XCTFail("wrong card") }
+        XCTAssertEqual(risk.category, "purchase")
+        permissions.answer(.deny)
+        let d = try await denied
+        XCTAssertTrue(d.isError)
+        var out = try await js("out.textContent")
+        XCTAssertEqual(out, "\"Searched\"")
+
+        async let approved = click("Pay now")
+        try await eventually("risk card again") { self.permissions.card != nil }
+        permissions.answer(.approve)
+        let a = try await approved
+        XCTAssertFalse(a.isError, a.text)
+        out = try await js("out.textContent")
+        XCTAssertEqual(out, "\"Paid\"")
+    }
+
+    func testATargetSwappedWhileTheCardIsOpenIsNotClicked() async throws {
+        try await open("risky", mode: .auto)
+        async let r = click("Pay now")
+        try await eventually("risk card") { self.permissions.card != nil }
+        _ = try await js("document.getElementById('paylabel').textContent = 'Buy everything'")
+        permissions.answer(.approve)
+        try await eventually("second card") { self.permissions.card != nil }
+        permissions.answer(.deny)
+        let result = try await r
+        XCTAssertTrue(result.isError)
+        let out = try await js("out.textContent")
+        XCTAssertEqual(out, "\"\"")
+    }
+
+    func testHardStopsInAuto() async throws {
+        try await open("form", mode: .auto)
+        let t = try await run("read_page", [:])
+        let r = try await run("form_input", ["ref": .string(try ref("sensitive", t.text)), "value": "x"])
+        XCTAssertTrue(r.isError)
+        XCTAssertTrue(r.text.contains("sensitive"))
+        try await open("risky", mode: .auto)
+        let h = try await click("robot")
+        XCTAssertTrue(h.text.contains("human check"), h.text)
+        XCTAssertEqual(permissions.cardsShown, 0)
+    }
+
+    func testOnceCoversTheTaskNotOneCall() async throws {
+        try await open("links", mode: .ask)
+        async let first = run("read_page", [:])
+        try await eventually("site card") { self.permissions.card != nil }
+        permissions.answer(.once)
+        _ = try await first
+        let second = try await run("get_page_text", [:])
+        XCTAssertFalse(second.isError)
+        XCTAssertEqual(permissions.cardsShown, 1)
+        permissions.beginTask()
+        async let third = run("read_page", [:])
+        try await eventually("card for the next task") { self.permissions.card != nil }
+        permissions.answer(.deny)
+        let denied = try await third
+        XCTAssertEqual(denied.text, "the user denied access to fixture.test")
+    }
+
+    func testDomainChangeIsRefusedUntilReadAgain() async throws {
+        try await open("form")
+        let t = try await run("read_page", [:])
+        try await load("form", host: "other.test")
+        let r = try await run("computer", ["action": "left_click", "ref": .string(try ref("Save", t.text))])
+        XCTAssertTrue(r.isError)
+        XCTAssertTrue(r.text.contains("the page changed to other.test; read it again before acting"), r.text)
+        XCTAssertTrue(r.text.contains("<system-reminder>"), "the navigation is reported")
+        let again = try await click("Save")
+        XCTAssertFalse(again.isError, again.text)
+    }
+
+    func testTypeEnterAndForeignTab() async throws {
+        try await open("form")
+        _ = try await click(#"textbox "Name""#)
+        let typed = try await run("computer", ["action": "type", "text": "Grace"])
+        XCTAssertFalse(typed.isError, typed.text)
+        let enter = try await run("computer", ["action": "key", "text": "Enter"])
+        XCTAssertFalse(enter.isError, enter.text)
+        let status = try await js("document.getElementById('status').textContent")
+        XCTAssertEqual(status, "\"Saved: Grace\"")
+        let other = tabs.newTab(select: false)
+        let r = try await run("read_page", ["tabId": .int(other.id)])
+        XCTAssertEqual(r.text, "that tab is not part of this task")
+    }
+
+    func testScrollToTheEnd() async throws {
+        try await open("long")
+        let down = try await run("computer", ["action": "scroll", "scroll_direction": "down"])
+        XCTAssertTrue(down.text.hasPrefix("scrolled down by"), down.text)
+        let r = try await click("Finish reading")
+        XCTAssertFalse(r.isError, r.text)
+        let t = try await tree()
+        XCTAssertTrue(t.contains("Reached the end"))
+    }
+
+    func testBlankTargetOpensATabForTheAgent() async throws {
+        try await open("links")
+        let r = try await click("Long page")
+        XCTAssertTrue(r.text.contains("opened tab 2"), r.text)
+        XCTAssertEqual(tabs.agentTabs, [1, 2])
+        XCTAssertEqual(tabs.agentActiveID, 2)
+    }
+
+    func testJavaScriptToolIsRefusedWhenOff() async throws {
+        try await open("links")
+        let r = try await run("javascript_tool", ["code": "return 1"])
+        XCTAssertTrue(r.isError)
+    }
+}
