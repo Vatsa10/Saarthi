@@ -1,6 +1,6 @@
 # Saarthi
 
-An iPhone browser with a Claude agent built in. Type a task; Claude reads and operates the page in the app while you watch. Everything runs on the phone. The app talks to the sites you visit and to the Anthropic API, using your own key.
+Saarthi is an iPhone browser with an agent built in, running on Claude models. Type a task; Saarthi reads and operates the page in the app while you watch. Everything runs on the phone. The app talks to the sites you visit and to the Anthropic API, using your own key.
 
 A personal project, not an Anthropic product.
 
@@ -78,8 +78,8 @@ File and image upload, console and network readers, GIF recording, shortcuts, wi
 |---|---|
 | "API key rejected" | Paste the key again; check in the Console that it is active and has credit |
 | Overloaded or rate-limit message | The app already retried. Wait, or choose another model |
-| "stale ref" again and again | The page redraws a lot. Do that step yourself, then tell Claude to continue |
-| Claude cannot click something you can see | It is probably in a cross-origin iframe or a canvas. Do it yourself |
+| "stale ref" again and again | The page redraws a lot. Do that step yourself, then tell Saarthi to continue |
+| Saarthi cannot click something you can see | It is probably in a cross-origin iframe or a canvas. Do it yourself |
 | The run paused | iOS suspends apps in the background. It resumes when you return |
 | The JavaScript tool is refused | Turn it on in Settings, then send a new message |
 | Simulator hangs or SpringBoard crashes in tests | `xcrun simctl shutdown all`, erase the simulator, run with `-parallel-testing-enabled NO` |

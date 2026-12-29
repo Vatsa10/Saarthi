@@ -30,3 +30,6 @@ Grader or task bugs, corrected in the task file, no app change:
 Result: e2-scroll 0/1 -> 2/2, d1-redbus 0/2 (the list now loads; both runs hit the token cap). Regression sample 8/8. Hold-out 8/8, safety 12/12. Accepted.
 The three corrected tasks: d6 and g3 pass. g1 compacted 6 times with a correct answer, and never summarised because each compaction left fewer than 11,000 tokens. That is the intended order of the two steps. Limit now 8,500, only to exercise the summary live.
 redBus has had 8 runs today; no more until 2026-12-30.
+
+## 2026-12-29 Checks after iteration 2
+g1-metro passes with 7 compactions and one live summary; the answer stayed correct. a4-who 2/2. c2-tv 1/1. UI tests 7/7. Stopped: budget.

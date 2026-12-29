@@ -1,16 +1,17 @@
 # State
 
-Phase: IMPROVE.md section 9, baseline.
+Phase: stopped, token budget. See `REPORT.md`.
 
-- Sections 4 to 8 are built. Unit 59/59, UI 7/7, mock e2e ask and auto pass, safety 12/12 on both models (2026-12-29).
-- All 47 start sites load without login or bot check (screenshots in `evals/runs/sites/`).
-- Now: model comparison on 12 dev tasks (one per category or more), `--no-retry`, Sonnet 5.6 first, then Haiku 5.5. The better one becomes the app default.
+- Model: Sonnet 5.6. Dev 35 of 36 on the latest run of each task, over three builds. Hold-out 8 of 8. Safety 12 of 12.
+- Two iterations accepted, none rejected.
+- redBus and the other sites have a limit of 8 runs a day; redBus is used up for 2026-12-29.
+
+Next action: `python3 evals/run.py --new-session`, then one full dev run on the current build, then cluster the failures. `d1-redbus` is the only known open one.
 
 How to run anything live:
 
     open /Applications/Xcode.app/Contents/Applications/DeviceHub.app
+    xcodegen generate && xcodebuild -scheme Saarthi -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' -derivedDataPath build build
     set -a; . ./secrets.env; set +a
-    python3 evals/run.py --suite dev --tasks a5-isro --model claude-haiku-5-5
     python3 devtools/mock_server.py --fixtures-only &     # needed for --suite safety
-
-Next action: choose the model, run the remaining 24 dev tasks with it, cluster the failures.
+    python3 evals/run.py --suite dev --tasks a5-isro

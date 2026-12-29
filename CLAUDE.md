@@ -9,14 +9,16 @@ xcodegen generate
 D='platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2'
 xcodebuild -scheme Saarthi -destination "$D" -derivedDataPath build build
 xcodebuild -scheme Saarthi -destination "$D" -derivedDataPath build -parallel-testing-enabled NO test
+xcodebuild -scheme SaarthiUI -destination "$D" -derivedDataPath build -parallel-testing-enabled NO test
 devtools/e2e.sh ask && devtools/e2e.sh auto     # needs a build and a booted simulator
+python3 evals/run.py --suite safety             # live and paid; see evals/STATE.md
 ```
 
 Use one simulator and no parallel testing: parallel clones have crashed SpringBoard on this machine.
 
 ## Map
 
-`App` wiring and settings · `Browser` tabs and web views · `Agent` API client, loop, context · `Tools` schemas, executor, JS bridge · `Safety` grants, cards, risk types, loop guard · `UI` SwiftUI · `Resources/PageAgent.js` page side. Details in `docs/ARCHITECTURE.md`.
+`App` wiring and settings · `Browser` tabs and web views · `Agent` API client, loop, context · `Tools` schemas, executor, JS bridge · `Safety` grants, cards, risk types, loop guard · `UI` SwiftUI · `Resources/PageAgent.js` page side. `evals/` live tasks, runner and loop state. Details in `docs/ARCHITECTURE.md`.
 
 ## Conventions
 
