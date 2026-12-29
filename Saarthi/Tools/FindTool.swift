@@ -37,7 +37,8 @@ struct FindTool {
         return (lines.isEmpty ? "no matching elements" : lines.joined(separator: "\n")) + note
     }
 
-    nonisolated static let common: Set<String> = ["the", "and", "or", "for", "of", "in", "to", "on", "with", "any", "all", "button", "link", "checkbox", "element", "option", "options", "ref", "text", "field", "page"]
+    nonisolated static let common: Set<String> = ["the", "and", "or", "for", "of", "in", "to", "on", "with", "any", "all", "button", "link", "checkbox", "element", "option", "options", "ref", "text", "field", "page",
+                                            "search", "close", "popup", "dialog", "input", "menu", "icon", "section", "banner", "filter", "filters", "dropdown", "header", "label", "control"]
 
     nonisolated static func words(_ s: some StringProtocol) -> Set<String> {
         Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 1 || $0.first?.isNumber == true })

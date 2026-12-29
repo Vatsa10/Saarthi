@@ -66,7 +66,7 @@ final class EvalRecorder {
                    "text": .string(text), "ms": .int(Int(seconds * 1000))])
         case .tool(let step, let call, let result, let seconds):
             shots += 1
-            write(["event": "tool", "step": .int(step), "name": .string(call.name), "input": call.input, "result": .string(String(result.text.prefix(16000))),
+            write(["event": "tool", "step": .int(step), "name": .string(call.name), "input": call.input, "result": .string(String(result.text.prefix(41_000))),
                    "resultChars": .int(result.text.count), "error": .bool(result.isError), "url": .string(web.url?.absoluteString ?? ""),
                    "title": .string(web.title ?? ""), "ms": .int(Int(seconds * 1000)), "shot": .int(shots)])
             await shot(String(format: "step-%03d.jpg", shots))

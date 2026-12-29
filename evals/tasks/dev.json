@@ -439,7 +439,8 @@
     "Maths"
    ]
   },
-  "max_steps": 40
+  "max_steps": 40,
+  "cards": "approve"
  },
  {
   "id": "d5-booking",

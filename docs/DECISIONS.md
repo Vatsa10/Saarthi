@@ -90,3 +90,5 @@ Found with the hard set.
 - **The token budget of a task** counts text read again from the cache at a twentieth, which is what it costs. Before, 85 to 90% of a long task's count was such text, and it stopped tasks at about 0.30 dollars. The session limit of the eval runner still counts every token in full.
 - **The small model's tokens** (find, decision layer) count at a twentieth toward the budget of a task, because that is their price. Before, `find` on a large page used up the budget of a task that had cost 0.25 dollars.
 - **find** names the words of the query that are nowhere on the page, so the model checks that condition another way instead of searching again.
+- **Eval recording** keeps 41,000 characters of a tool result, up from 16,000. The judge had called a correct answer unsupported because the row it came from was past the cut.
+- **d4-demoqa** now has its approval card answered with yes. The task orders the submit, and since the decision layer the app asks before it. The app's behaviour did not change for this.
