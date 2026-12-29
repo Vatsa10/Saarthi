@@ -15,6 +15,15 @@ final class Presence {
     func start() throws {
         guard engine == nil else { return }
         let session = AVAudioSession.sharedInstance()
+        #if targetEnvironment(simulator)
+        // The simulator's audio service can fail to open the Mac's microphone and then ends the app. Playing silence keeps a test run awake as well.
+        try session.setCategory(.playback, options: .mixWithOthers)
+        try session.setActive(true)
+        let silent = AVAudioEngine()
+        silent.mainMixerNode.outputVolume = 0
+        try silent.start()
+        engine = silent
+        #else
         // Mixing lets other apps go on playing.
         try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
         try session.setActive(true)
@@ -46,6 +55,7 @@ final class Presence {
                 }
             }
         ]
+        #endif
     }
 
     func stop() {
@@ -53,7 +63,9 @@ final class Presence {
         watchers = []
         guard let e = engine else { return }
         engine = nil
+        #if !targetEnvironment(simulator)
         e.inputNode.removeTap(onBus: 0)
+        #endif
         e.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

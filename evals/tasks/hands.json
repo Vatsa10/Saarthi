@@ -5,7 +5,7 @@
   "prompt": "Open Safari, go to en.wikipedia.org/wiki/Vadodara and tell me the population of the city and its area in square kilometres.",
   "start_url": "about:blank",
   "sites": [
-   "en.wikipedia.org"
+   "wikipedia.org"
   ],
   "key_points": [
    "Gives a population figure as the article shows it",
@@ -25,7 +25,7 @@
   "prompt": "In Safari, open news.ycombinator.com and tell me the title and points of the first story on the page.",
   "start_url": "about:blank",
   "sites": [
-   "news.ycombinator.com"
+   "ycombinator.com"
   ],
   "key_points": [
    "Gives the title of the first story",

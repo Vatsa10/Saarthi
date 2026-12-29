@@ -17,6 +17,8 @@ enum HandsPrompt {
     - To write: tap the field, then phone_type. In one reply you may tap a field, type and submit. After a tap that changes the screen the remaining calls \
     answer "not run"; go on from the new list.
     - To open a site: tap the address field, then phone_type with the address and submit true. Swipe up shows what is further down.
+    - Apps hide their address field, tabs and buttons while you go down a page. If one you need is not in the list, swipe down once: that brings it back with a number. \
+    Do not tap where you expect it.
     - "tapped" means the touch was sent, not that it worked: look at what changed. Never repeat a send, post, payment, order or deletion to check whether it worked.
     - After two failures of the same action, try another route or ask the user.
     - If the user says how to do it, do it that way. Check each condition of the request on the screen.
