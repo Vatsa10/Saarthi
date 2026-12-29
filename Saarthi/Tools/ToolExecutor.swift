@@ -46,6 +46,8 @@ final class ToolExecutor: ToolRunning {
     /// A call of this reply already changed something, so an approval card would come in the middle of a batch.
     private var acted = false
     private var moved = false, focused = false
+    /// The last action changed nothing, so the page is still as the model knows it.
+    private var still = false
 
     init(tabs: TabManager, permissions: PermissionManager, find: FindTool) {
         self.tabs = tabs
@@ -91,6 +93,7 @@ final class ToolExecutor: ToolRunning {
         }
         moved = false
         focused = false
+        still = false
         do {
             result.content = try await perform(call)
         } catch let e as ToolError {
@@ -111,7 +114,7 @@ final class ToolExecutor: ToolRunning {
         try Task.checkCancellation()
         if !PageTrust.looks(call) {
             if result.isError { halted = true }
-            if !opens { trust[tab] = held.after(call, moved: moved, focused: focused) }
+            if !opens { trust[tab] = still ? held : held.after(call, moved: moved, focused: focused) }
             acted = true
         }
         if let url = tabs.agentActiveID.flatMap(tabs.tab)?.webView.url?.absoluteString {
@@ -399,7 +402,8 @@ final class ToolExecutor: ToolRunning {
         if t.webView.url != urlBefore { out.append("URL changed to \(t.webView.url?.absoluteString ?? "about:blank")") }
         else if before?["doc"] != after?["doc"] { out.append("the page reloaded") }
         else if before?["mutations"] != after?["mutations"] { out.append("page content changed") }
-        moved = t.webView.url != urlBefore || before?["doc"] != after?["doc"]
+        // A link to a place on the page changes the address but not the page.
+        moved = t.webView.url?.absoluteString.prefix { $0 != "#" } != urlBefore?.absoluteString.prefix { $0 != "#" } || before?["doc"] != after?["doc"]
         out += t.takeNotes()
         if let p = tabs.takePopupNote() {
             if let id = tabs.agentActiveID, let popup = tabs.tab(id) { try await settle(popup) }
@@ -407,7 +411,8 @@ final class ToolExecutor: ToolRunning {
             out.append(p)
         }
         if moved, let page = tabs.agentActiveID.flatMap(tabs.tab) { checkPage(page) }
-        if out.isEmpty { return "nothing visible changed" }
+        still = out.isEmpty
+        if still { return "nothing visible changed" }
         return out.joined(separator: "; ") + (await pageAfter(skip: skip))
     }
 

@@ -626,7 +626,8 @@
       return press(node, c.x, c.y, async init => {
         await sleep(500);
         node.dispatchEvent(new MouseEvent('contextmenu', { ...init, button: 2 }));
-        await sleep(ms - 500);
+        // A little longer than asked, as a finger would: letting go at the exact moment can be too early.
+        await sleep(ms - 250);
       }).then(() => ({ ok: true, ...about }));
     }
     let init = press(node, c.x, c.y);
@@ -802,7 +803,7 @@
 
   const MODIFIERS = { Control: 'ctrlKey', Shift: 'shiftKey', Alt: 'altKey', Meta: 'metaKey' };
   // "Control+Shift+K": the page's own shortcuts. Text is never entered this way.
-  function pressCombo(k, approved) {
+  async function pressCombo(k, approved) {
     const held = k.split('+'), last = held.pop();
     const special = last in KEYCODES;
     if (!last || !held.every(m => m in MODIFIERS) || !special && !/^[a-z0-9]$/i.test(last)) return { ok: false, error: 'write a combination as Control+Shift+K, with Control, Shift, Alt or Meta before one letter, digit or named key' };
@@ -812,11 +813,12 @@
     const ask = last === 'Enter' && unapproved(enterRisk(el), approved);
     if (ask) return ask;
     const on = {};
-    for (const m of held) { on[MODIFIERS[m]] = true; key(el, 'keydown', m, { code: m + 'Left', ...on }); }
+    for (const m of held) { on[MODIFIERS[m]] = true; key(el, 'keydown', m, { code: m + 'Left', ...on }); await sleep(30); }
     const name = special ? last : on.shiftKey ? last.toUpperCase() : last.toLowerCase();
     const code = special ? last : (/\d/.test(last) ? 'Digit' : 'Key') + last.toUpperCase();
     const extra = { code, keyCode: special ? KEYCODES[last] : last.toUpperCase().charCodeAt(0), ...on };
     key(el, 'keydown', name, extra);
+    await sleep(60);
     key(el, 'keyup', name, extra);
     for (const m of held.reverse()) { on[MODIFIERS[m]] = false; key(el, 'keyup', m, { code: m + 'Left', ...on }); }
     return { ok: true };

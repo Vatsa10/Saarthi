@@ -51,11 +51,14 @@ struct LoopGuard {
     enum Verdict { case ok, warn, stop, fallback, stuck }
     /// Actions in a row that changed nothing, and the last results, to notice going in circles.
     private var idle = 0
+    private var idleReply: Int?
     private var trail: [String] = []
     private var last: String?
     private(set) var count = 0
 
-    mutating func record(_ call: ToolCall, _ result: ToolResult) -> Verdict {
+    mutating func record(_ call: ToolCall, _ result: ToolResult, reply: Int? = nil) -> Verdict {
+        // Nothing was tried, so it says nothing about being stuck.
+        if result.isError, result.text.hasPrefix("not run") { return .ok }
         let images = result.content.map { b -> String in if case .image(let d) = b { return String(d.hashValue) } else { return "" } }.joined()
         let key = [call.name, call.input.text, result.text, images, String(result.isError)].joined(separator: "\u{1}")
         count = key == last ? count + 1 : 1
@@ -64,8 +67,10 @@ struct LoopGuard {
         if count >= 3 { return .warn }
         trail = trail.suffix(11) + [key]
         if call.name == "computer" || call.name == "form_input", !PageTrust.looks(call) {
-            let still = result.isError || result.text.contains("nothing visible changed") || result.text.contains("nothing else changed") || result.text.contains("did not move")
-            idle = still ? idle + 1 : 0
+            let still = result.isError || result.text.contains("nothing visible changed") || result.text.contains("did not move")
+            // Several tries planned in one reply are one attempt: the model has not seen the first fail.
+            if !still { idle = 0 } else if reply == nil || reply != idleReply { idle += 1 }
+            idleReply = still ? reply : nil
         }
         // First one other route, then the user.
         if idle == 4 || trail.filter({ $0 == key }).count == 4 { return .fallback }

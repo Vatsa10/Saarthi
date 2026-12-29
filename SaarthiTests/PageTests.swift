@@ -672,4 +672,15 @@ final class PageTests: XCTestCase {
         XCTAssertFalse(r[4].text.contains("Remove "), r[4].text)
         XCTAssertTrue(r[4].text.contains("in the middle"), r[4].text)
     }
+
+    func testAPressWithoutEffectKeepsTheReading() async throws {
+        try await open("form")
+        let t = try await run("read_page", [:]).text
+        let name = try ref(#"textbox "Name""#, t)
+        try await bridge.webView.evaluateJavaScript("document.body.insertAdjacentHTML('beforeend', '<button id=dead>Dead</button>'); 0")
+        let again = try await run("read_page", [:]).text
+        let r = try await reply([("computer", ["action": "left_click", "ref": .string(try ref("Dead", again))]), ("form_input", ["ref": .string(name), "value": "Ada"])])
+        XCTAssertTrue(r[0].text.contains("nothing visible changed"), r[0].text)
+        XCTAssertFalse(r[1].isError, r[1].text)
+    }
 }

@@ -452,4 +452,15 @@ final class AgentLoopTests: XCTestCase {
         await loop.finished()
         XCTAssertEqual(StubProtocol.requests.count, 2)
     }
+
+    func testWhatDoesNotCountAsStuck() {
+        var g = LoopGuard()
+        func press(_ i: Int, _ result: String, error: Bool = false, reply: Int? = nil, name: String = "computer") -> LoopGuard.Verdict {
+            g.record(ToolCall(id: "\(i)", name: name, input: ["action": "left_click", "ref": .string("ref_\(i)")]), ToolResult(id: "\(i)", isError: error, content: [.text(result)], stub: ""), reply: reply)
+        }
+        XCTAssertEqual(Set((1...12).map { press($0, "not run: the page changed, read it again", error: true) }), [.ok])
+        XCTAssertEqual(Set((1...12).map { press($0, "textbox \"A\" is now \"b\"; nothing else changed", name: "form_input") }), [.ok], "a filled field is progress")
+        XCTAssertEqual(Set((1...12).map { press($0, "clicked; nothing visible changed", reply: 1) }), [.ok], "one reply is one attempt")
+        XCTAssertEqual((2...8).map { press($0 + 20, "clicked; nothing visible changed", reply: $0) }, [.ok, .ok, .fallback, .ok, .ok, .ok, .stuck])
+    }
 }

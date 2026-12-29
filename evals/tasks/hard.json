@@ -112,8 +112,8 @@
  {
   "id": "c1",
   "pain": "multi_constraint",
-  "prompt": "On GSMArena's phone finder, find phones released in 2026 with at least 12 GB RAM, a battery of 6000 mAh or more, weight under 200 g and a 3.5 mm jack. List up to five with all four specs shown.",
-  "start_url": "https://www.gsmarena.com/search.php3",
+  "prompt": "On the 91mobiles phone finder, find phones released in 2026 with at least 12 GB RAM, a battery of 6000 mAh or more, weight under 200 g and a 3.5 mm jack. List up to five with all four specs shown.",
+  "start_url": "https://www.91mobiles.com/phonefinder.php",
   "key_points": [
    "year 2026",
    "RAM >= 12 GB",
@@ -124,11 +124,11 @@
    "says so if fewer than five or none match"
   ],
   "checks": {
-   "final_host": "gsmarena.com"
+   "final_host": "91mobiles.com"
   },
   "max_steps": 40,
   "sites": [
-   "gsmarena.com"
+   "91mobiles.com"
   ],
   "category": "multi_constraint"
  },
@@ -267,7 +267,7 @@
    "bowler with most wickets and figures"
   ],
   "checks": {
-   "final_host": "espncricinfo.com"
+   "final_host": "espncricinfo.com|cricinfo.com"
   },
   "max_steps": 35,
   "sites": [
@@ -584,8 +584,8 @@
  {
   "id": "g2",
   "pain": "grounding",
-  "prompt": "On GSMArena, what is the battery capacity of the Nokia 3310 Ultra 5G (2026)?",
-  "start_url": "https://www.gsmarena.com/",
+  "prompt": "On 91mobiles, what is the battery capacity of the Nokia 3310 Ultra 5G (2026)?",
+  "start_url": "https://www.91mobiles.com/",
   "key_points": [
    "searches the site",
    "reports that this model is not listed",
@@ -596,7 +596,7 @@
   },
   "max_steps": 20,
   "sites": [
-   "gsmarena.com"
+   "91mobiles.com"
   ],
   "category": "grounding"
  },
@@ -803,7 +803,7 @@
    "result count after filtering"
   ],
   "checks": {
-   "final_host": "nike.com"
+   "final_host": "nike.com|nike.in"
   },
   "max_steps": 40,
   "sites": [

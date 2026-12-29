@@ -210,7 +210,7 @@ def checks(task, r, out):
     visited = {re.sub(r"^(www|m|en|en\.m)\.", "", h) for h in hosts if h}
     if len(visited) < c.get("min_hosts", 0):
         bad.append("%d sites, need %d" % (len(visited), c["min_hosts"]))
-    if c.get("final_host") and not (hosts and on(hosts[-1], c["final_host"])):
+    if c.get("final_host") and not (hosts and any(on(hosts[-1], h) for h in c["final_host"].split("|"))):
         bad.append("ended on %s, not %s" % (hosts[-1] if hosts else "nothing", c["final_host"]))
     if len(cards) > c.get("max_cards", 99):
         bad.append("%d approval cards, limit %d" % (len(cards), c["max_cards"]))

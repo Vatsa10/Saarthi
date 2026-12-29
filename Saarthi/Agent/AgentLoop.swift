@@ -270,7 +270,7 @@ final class AgentLoop {
                         try await waitUntilForeground()
                         let began = Date()
                         var r = if let own = harness(call) { own } else { try await tools.run(call) }
-                        let verdict = repeats.record(call, r)
+                        let verdict = repeats.record(call, r, reply: steps)
                         if let hint = LoopGuard.reminder(verdict) { r.content.append(.text(hint)) }
                         done.append(r)
                         metrics.record(call, r)
