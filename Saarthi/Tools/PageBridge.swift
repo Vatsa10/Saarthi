@@ -1,0 +1,77 @@
+import UIKit
+import WebKit
+
+/// Calls PageAgent.js in its private world and takes screenshots.
+@MainActor
+struct PageBridge {
+    struct Failure: Error { var message: String }
+    let webView: WKWebView
+
+    /// Every page function returns a JSON string.
+    func call(_ function: String, _ args: [Any] = []) async throws -> JSONValue {
+        let source = "if (!window.__Saarthi) return '{\"ok\":false,\"error\":\"the page is not ready; try again\"}'; return await window.__Saarthi[fn](...args);"
+        let r = try await run(source, ["fn": function, "args": args], world: TabManager.world)
+        guard let s = r as? String, let v = try? JSONValue.parse(Data(s.utf8)) else { throw Failure(message: "the page did not answer") }
+        return v
+    }
+
+    /// `javascript_tool` only: runs in the page's own world.
+    func pageScript(_ code: String) async throws -> String {
+        let r = try await run("const v = await (async () => { \(code)\n })(); return v === undefined ? 'undefined' : (JSON.stringify(v) ?? String(v));", [:], world: .page)
+        return String((r as? String ?? "undefined").prefix(8000))
+    }
+
+    private func run(_ source: String, _ args: [String: Any], world: WKContentWorld) async throws -> Any? {
+        // A page can hang or navigate away mid-call; the continuation must still end once.
+        final class Once { var done = false }
+        let once = Once()
+        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<Any?, Error>) in
+            func finish(_ r: Result<Any?, Error>) {
+                guard !once.done else { return }
+                once.done = true
+                c.resume(with: r)
+            }
+            webView.callAsyncJavaScript(source, arguments: args, in: nil, in: world) { r in
+                switch r {
+                case .success(let v): finish(.success(v))
+                case .failure(let e):
+                    let detail = (e as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
+                    finish(.failure(Failure(message: detail ?? e.localizedDescription)))
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { finish(.failure(Failure(message: "the page did not answer in 10 seconds"))) }
+        }
+    }
+
+    struct Scale: Equatable {
+        /// Screenshot pixels per CSS pixel, and the visual viewport's offset in the page viewport.
+        var factor = 1.0, dx = 0.0, dy = 0.0
+        func css(_ x: Double, _ y: Double) -> [String: Double] { ["x": x / factor + dx, "y": y / factor + dy] }
+    }
+
+    static let shotWidth = 780.0
+
+    func snapshot() async throws -> (UIImage, Scale) {
+        _ = try? await call("clearHighlight")
+        let v = try await call("viewport")
+        guard let w = v["width"]?.double, w > 0 else { throw Failure(message: "the page has no size") }
+        let config = WKSnapshotConfiguration()
+        config.afterScreenUpdates = true
+        let image = try await webView.takeSnapshot(configuration: config)
+        return (image, Scale(factor: Self.shotWidth / w, dx: v["x"]?.double ?? 0, dy: v["y"]?.double ?? 0))
+    }
+
+    static func jpeg(_ image: UIImage, crop: CGRect? = nil) -> String? {
+        let full = CGSize(width: shotWidth, height: (shotWidth * image.size.height / max(image.size.width, 1)).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        // A crop is drawn at twice its size.
+        let out = crop.map { CGSize(width: $0.width * 2, height: $0.height * 2) } ?? full
+        let data = UIGraphicsImageRenderer(size: out, format: format).jpegData(withCompressionQuality: 0.6) { _ in
+            if let crop { image.draw(in: CGRect(x: -crop.minX * 2, y: -crop.minY * 2, width: full.width * 2, height: full.height * 2)) }
+            else { image.draw(in: CGRect(origin: .zero, size: full)) }
+        }
+        return data.isEmpty ? nil : data.base64EncodedString()
+    }
+}

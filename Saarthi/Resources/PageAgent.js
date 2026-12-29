@@ -599,7 +599,8 @@
     const squash = s => (s || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
     let text = squash((document.querySelector('main, [role=main]') || document.querySelector('article') || {}).innerText);
     if (text.length < 40) text = squash(body.innerText);
-    if (text.length > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + text.length + ' characters)';
+    const total = text.length;
+    if (total > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + total + ' characters)';
     return { ok: true, title: document.title, url: location.href, text };
   }
 

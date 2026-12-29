@@ -1,0 +1,51 @@
+import Foundation
+
+enum ToolCatalog {
+    private static let tabId: JSONValue = ["type": "integer", "description": "Tab to use. Default: your active tab."]
+    private static func string(_ d: String) -> JSONValue { ["type": "string", "description": .string(d)] }
+
+    private static func tool(_ name: String, _ description: String, _ properties: [String: JSONValue], required: [JSONValue] = [], tab: Bool = true) -> JSONValue {
+        var p = properties
+        if tab { p["tabId"] = tabId }
+        return ["name": .string(name), "description": .string(description),
+                "input_schema": ["type": "object", "properties": .object(p), "required": .array(required)]]
+    }
+
+    static func tools(javascript: Bool) -> [JSONValue] {
+        var t = [
+            tool("navigate", "Load a URL in the tab, or go back or forward in its history. Returns the final URL and title.",
+                 ["url": string("A URL, or \"back\" or \"forward\". https:// is added when the scheme is missing.")], required: ["url"]),
+            tool("read_page", "Read the page as an accessibility tree, one line per element. Interactive elements carry a ref such as ref_12 for use with other tools.",
+                 ["filter": ["type": "string", "enum": ["interactive", "all"], "description": "interactive (default) lists controls, landmarks and headings; all adds static text."],
+                  "depth": ["type": "integer", "description": "Maximum tree depth, default 15."],
+                  "ref_id": string("Read only the subtree of this ref."),
+                  "max_chars": ["type": "integer", "description": "Fail when the tree is larger than this, default 20000."]]),
+            tool("find", "Find elements by description, for example \"search field\" or \"add to cart button for the blue shirt\". Returns up to 20 refs, best match first.",
+                 ["query": string("What to look for.")], required: ["query"]),
+            tool("form_input", "Set the value of a form control by ref: text field, select, checkbox or radio. Replaces the current value.",
+                 ["ref": string("Ref of the control."),
+                  "value": ["type": ["string", "boolean"], "description": "Text, an option label, or true/false for a checkbox or radio."]], required: ["ref", "value"]),
+            tool("computer", "Pointer, keyboard, scroll and screenshot actions. Coordinates are pixels of the most recent screenshot of the tab. Prefer ref over coordinate.",
+                 ["action": ["type": "string", "enum": ["left_click", "double_click", "long_press", "type", "key", "scroll", "scroll_to", "wait", "screenshot", "zoom"],
+                             "description": "type inserts text into the focused field, so click it first. scroll_to brings ref into view. zoom returns an enlarged crop around coordinate."],
+                  "ref": string("Target element."),
+                  "coordinate": ["type": "array", "items": ["type": "number"], "description": "[x, y] in screenshot pixels."],
+                  "text": string("Text for type; for key one of Enter, Escape, Tab, Backspace, ArrowUp, ArrowDown, ArrowLeft, ArrowRight."),
+                  "scroll_direction": ["type": "string", "enum": ["up", "down", "left", "right"]],
+                  "scroll_amount": ["type": "number", "description": "Fraction of the viewport, default 0.8."],
+                  "duration": ["type": "number", "description": "Seconds for wait, at most 10."]], required: ["action"]),
+            tool("get_page_text", "Get the title, URL and main text of the page. Best for reading articles and results.",
+                 ["max_chars": ["type": "integer", "description": "Default 12000."]]),
+            tool("tabs_context", "List your tabs with id, title, URL and which one is active.", [:], tab: false),
+            tool("tabs_create", "Open a new tab. It becomes your active tab.", ["url": string("Page to load; blank when omitted.")], tab: false),
+            tool("update_plan", "Show the user a plan with the sites you will visit and your approach. Approval grants access to those sites for this chat.",
+                 ["domains": ["type": "array", "items": ["type": "string"], "description": "Host names you will visit."],
+                  "approach": ["type": "array", "items": ["type": "string"], "description": "Short steps."]], required: ["domains", "approach"], tab: false)
+        ]
+        if javascript {
+            t.append(tool("javascript_tool", "Run JavaScript in the page and return the JSON-serialised value of its return statement. The user approves the code first.",
+                          ["code": string("Function body; use return to give back a value.")], required: ["code"]))
+        }
+        return t
+    }
+}

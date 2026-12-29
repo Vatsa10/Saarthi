@@ -1,0 +1,74 @@
+import Foundation
+import Observation
+import Security
+
+@MainActor @Observable
+final class Settings {
+    static let models = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
+
+    var model: String { didSet { defaults.set(model, forKey: "model") } }
+    var allowJavaScript: Bool { didSet { defaults.set(allowJavaScript, forKey: "allowJavaScript") } }
+    /// Tokens per user message; 0 is unlimited.
+    var tokenBudget: Int { didSet { defaults.set(tokenBudget, forKey: "tokenBudget") } }
+    var autoConfirmed: Bool { didSet { defaults.set(autoConfirmed, forKey: "autoConfirmed") } }
+    private(set) var hasKey = false
+
+    @ObservationIgnored let baseURL: URL
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private let mock: Bool
+
+    init() {
+        model = defaults.string(forKey: "model") ?? "claude-sonnet-5-6"
+        allowJavaScript = defaults.bool(forKey: "allowJavaScript")
+        tokenBudget = defaults.integer(forKey: "tokenBudget")
+        autoConfirmed = defaults.bool(forKey: "autoConfirmed")
+        var base = URL(string: "https://api.anthropic.com")!
+        var mock = false
+        #if DEBUG
+        if let s = defaults.string(forKey: "apiBaseURL"), let u = URL(string: s) { base = u; mock = true }
+        #endif
+        baseURL = base
+        self.mock = mock
+        hasKey = !apiKey.isEmpty
+    }
+
+    var apiKey: String {
+        #if DEBUG
+        // A real key is never sent to another base URL.
+        if mock { return "test-key" }
+        if let k = Keychain.read(), !k.isEmpty { return k }
+        return ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] ?? ""
+        #else
+        return Keychain.read() ?? ""
+        #endif
+    }
+
+    @discardableResult
+    func saveKey(_ key: String) -> Bool {
+        let ok = Keychain.write(key.trimmingCharacters(in: .whitespacesAndNewlines))
+        hasKey = !apiKey.isEmpty
+        return ok
+    }
+}
+
+enum Keychain {
+    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Saarthi", kSecAttrAccount as String: "anthropic-api-key"]
+
+    static func read() -> String? {
+        var q = query
+        q[kSecReturnData as String] = true
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(decoding: d, as: UTF8.self)
+    }
+
+    /// An empty value removes the key.
+    static func write(_ value: String) -> Bool {
+        SecItemDelete(query as CFDictionary)
+        if value.isEmpty { return true }
+        var q = query
+        q[kSecValueData as String] = Data(value.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+    }
+}

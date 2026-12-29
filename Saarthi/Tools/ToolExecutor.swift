@@ -1,0 +1,395 @@
+import UIKit
+import WebKit
+
+@MainActor
+protocol ToolRunning: AnyObject {
+    func beginTask()
+    func run(_ call: ToolCall) async throws -> ToolResult
+}
+
+/// Runs one tool call at a time against the agent's tabs. All safety checks that need native state are here.
+@MainActor
+final class ToolExecutor: ToolRunning {
+    let tabs: TabManager
+    let permissions: PermissionManager
+    let find: FindTool
+    var javascriptEnabled: () -> Bool = { false }
+    /// Short present-tense line for the status bar.
+    var onStatus: (String) -> Void = { _ in }
+
+    private var lastReadHost: [Int: String?] = [:]
+    private var scales: [Int: PageBridge.Scale] = [:]
+    /// What the tabs looked like after the previous result, to notice the user's own navigation.
+    private struct Seen: Equatable { var urls: [Int: String]; var selected: Int }
+    private var seen: Seen?
+    private var modeSeen: PermissionMode?
+
+    init(tabs: TabManager, permissions: PermissionManager, find: FindTool) {
+        self.tabs = tabs
+        self.permissions = permissions
+        self.find = find
+    }
+
+    private struct ToolError: Error { var message: String }
+
+    func beginTask() {
+        seen = snapshotTabs()
+        modeSeen = permissions.mode
+    }
+
+    func run(_ call: ToolCall) async throws -> ToolResult {
+        let reminder = userChanges()
+        var result = ToolResult(id: call.id, content: [], stub: "[earlier \(call.name) removed]")
+        do {
+            result.content = try await perform(call)
+        } catch let e as ToolError {
+            result.isError = true
+            result.content = [.text(e.message)]
+        } catch let e as PageBridge.Failure {
+            result.isError = true
+            result.content = [.text(e.message)]
+        } catch let e as APIError where call.name == "find" && e != .keyRejected {
+            result.isError = true
+            result.content = [.text("find is unavailable: \(e.message). Use read_page.")]
+        }
+        try Task.checkCancellation()
+        if let url = tabs.agentActiveID.flatMap(tabs.tab)?.webView.url?.absoluteString {
+            result.stub = "[earlier \(call.name) of \(url.prefix(200)) removed]"
+        }
+        if let reminder { result.content.append(.text("<system-reminder>\(reminder)</system-reminder>")) }
+        seen = snapshotTabs()
+        return result
+    }
+
+    // MARK: - User changes
+
+    private func snapshotTabs() -> Seen {
+        Seen(urls: Dictionary(uniqueKeysWithValues: tabs.tabs.map { ($0.id, $0.webView.url?.absoluteString ?? "about:blank") }), selected: tabs.selectedID)
+    }
+
+    private func userChanges() -> String? {
+        var lines: [String] = []
+        if let old = seen {
+            let new = snapshotTabs()
+            for (id, url) in old.urls.sorted(by: { $0.key < $1.key }) where tabs.agentTabs.contains(id) || new.urls[id] == nil {
+                if new.urls[id] == nil { lines.append("Tab \(id) was closed.") }
+                else if let now = new.urls[id], now != url { lines.append("Tab \(id) is now at \(now) (changed by the user or the site).") }
+            }
+            if new.selected != old.selected, new.urls[old.selected] != nil {
+                lines.append("The user switched to tab \(new.selected)" + (tabs.agentTabs.contains(new.selected) ? " (\(new.urls[new.selected] ?? ""))." : ", which is not part of this task."))
+            }
+        }
+        if let old = modeSeen, old != permissions.mode { lines.append("The user changed the permission mode to \(permissions.mode.title).") }
+        modeSeen = permissions.mode
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
+    }
+
+    // MARK: - Dispatch
+
+    private func perform(_ call: ToolCall) async throws -> [Block] {
+        let i = call.input
+        switch call.name {
+        case "tabs_context":
+            return [.text(tabs.agentTabList)]
+        case "tabs_create":
+            var url: URL?
+            if let s = i["url"]?.string, !s.isEmpty, s != "about:blank" { url = try webURL(s) }
+            onStatus("Opening a tab")
+            try await site(Host.of(url), "open \(Host.of(url) ?? "a tab")")
+            let t = tabs.newTab(url)
+            tabs.adopt(t)
+            if url != nil { try await settle(t) }
+            return [.text(([ "tabId: \(t.id)", page(t)] + t.takeNotes()).joined(separator: "\n"))]
+        case "update_plan":
+            let domains = (i["domains"]?.array ?? []).compactMap(\.string), steps = (i["approach"]?.array ?? []).compactMap(\.string)
+            guard !domains.isEmpty || !steps.isEmpty else { throw ToolError(message: "a plan needs domains and approach") }
+            onStatus("Waiting for you to review the plan")
+            guard let note = await permissions.approvePlan(domains: domains, steps: steps) else { return [.text("approved")] }
+            try Task.checkCancellation()
+            return [.text(note.isEmpty ? "rejected" : "rejected. The user says: \(note)")]
+        default: break
+        }
+
+        let tab = try resolve(i)
+        let bridge = PageBridge(webView: tab.webView)
+        if tabs.selectedID != tab.id { tabs.select(tab.id) }
+        switch call.name {
+        case "navigate":
+            return try await navigate(tab, i["url"]?.string ?? "")
+        case "read_page":
+            onStatus("Reading the page")
+            try await site(tab.host, "read \(tab.host ?? "")")
+            var o: [String: Any] = ["filter": i["filter"]?.string ?? "interactive", "depth": i["depth"]?.int ?? 15, "maxChars": i["max_chars"]?.int ?? 20_000]
+            if let r = i["ref_id"]?.string { o["refId"] = r }
+            let v = try await checked(bridge.call("readPage", [o]))
+            markRead(tab)
+            return [.text(v["tree"]?.string ?? "")]
+        case "get_page_text":
+            onStatus("Reading the page")
+            try await site(tab.host, "read \(tab.host ?? "")")
+            let v = try await checked(bridge.call("pageText", [i["max_chars"]?.int ?? 12_000]))
+            markRead(tab)
+            return [.text("title: \(v["title"]?.string ?? "")\nurl: \(v["url"]?.string ?? "")\n\n\(v["text"]?.string ?? "")")]
+        case "find":
+            guard let q = i["query"]?.string, !q.isEmpty else { throw ToolError(message: "query is required") }
+            onStatus("Looking for \(q)")
+            try await site(tab.host, "read \(tab.host ?? "")")
+            let r = try await find.find(q, bridge: bridge, retries: permissions.mode.retries)
+            markRead(tab)
+            return [.text(r)]
+        case "form_input":
+            guard let ref = i["ref"]?.string, let value = i["value"] else { throw ToolError(message: "ref and value are required") }
+            return [.text(try await formInput(tab, bridge, ref, value))]
+        case "computer":
+            return try await computer(tab, bridge, i)
+        case "javascript_tool":
+            guard javascriptEnabled() else { throw ToolError(message: "the JavaScript tool is turned off in Settings") }
+            guard let code = i["code"]?.string, !code.isEmpty else { throw ToolError(message: "code is required") }
+            onStatus("Waiting for approval to run JavaScript")
+            try await site(tab.host, "run JavaScript on \(tab.host ?? "")")
+            let host = tab.host
+            guard await permissions.approveScript(host: host ?? "blank page", code: code) else { throw ToolError(message: "the user denied this script") }
+            try Task.checkCancellation()
+            guard tab.host == host else { throw ToolError(message: changed(tab)) }
+            var value = ""
+            let receipt = try await act(tab, bridge) { value = try await bridge.pageScript(code) }
+            return [.text(value), .text(receipt)]
+        default:
+            throw ToolError(message: "unknown tool \(call.name)")
+        }
+    }
+
+    // MARK: - Checks
+
+    private func resolve(_ i: JSONValue) throws -> BrowserTab {
+        guard let id = i["tabId"]?.int ?? tabs.agentActiveID else { throw ToolError(message: "you have no open tab; use tabs_create") }
+        guard tabs.agentTabs.contains(id), let t = tabs.tab(id) else { throw ToolError(message: "that tab is not part of this task") }
+        tabs.agentActiveID = id
+        return t
+    }
+
+    private func site(_ host: String?, _ action: String) async throws {
+        let ok = await permissions.allow(host: host, action: action)
+        try Task.checkCancellation()
+        if !ok { throw ToolError(message: "the user denied access to \(host ?? "")") }
+    }
+
+    private func markRead(_ t: BrowserTab) { lastReadHost[t.id] = t.host }
+    private func changed(_ t: BrowserTab) -> String { "the page changed to \(t.host ?? "a blank page"); read it again before acting" }
+
+    /// Site grant first, then the host must be the one the model last looked at.
+    private func mutating(_ t: BrowserTab, _ verb: String) async throws {
+        try await site(t.host, "\(verb) on \(t.host ?? "")")
+        guard let read = lastReadHost[t.id] else { throw ToolError(message: "read the page before acting on it") }
+        if read != t.host { throw ToolError(message: changed(t)) }
+    }
+
+    private func checked(_ v: JSONValue) throws -> JSONValue {
+        guard v["ok"]?.bool == true else { throw ToolError(message: v["error"]?.string ?? "the page returned an error") }
+        return v
+    }
+
+    /// Shows the approval card when the target is risky. Returns the token that lets the page script act on that exact target.
+    private func approval(_ v: JSONValue, _ t: BrowserTab) async throws -> String? {
+        guard let risk = Risk(v) else { return nil }
+        let host = t.host
+        onStatus("Waiting for your approval")
+        let ok = await permissions.approve(risk, host: host ?? "this page")
+        try Task.checkCancellation()
+        if !ok { throw ToolError(message: "the user denied \"\(risk.name)\"") }
+        if t.host != host { throw ToolError(message: changed(t)) }
+        return risk.token
+    }
+
+    /// Runs a page function that may answer `needsApproval` when the target is, or has become, risky.
+    private func guarded(_ t: BrowserTab, _ token: String?, _ action: (Any) async throws -> JSONValue) async throws -> JSONValue {
+        var v = try await action(token ?? NSNull())
+        if v["needsApproval"]?.bool == true {
+            v = try await action(try await approval(v, t) ?? NSNull())
+            if v["needsApproval"]?.bool == true { throw ToolError(message: "the target changed while waiting for approval; read the page again") }
+        }
+        return try checked(v)
+    }
+
+    // MARK: - Acting
+
+    private func pause(_ seconds: Double) async throws { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+
+    private func settle(_ t: BrowserTab) async throws {
+        let bridge = PageBridge(webView: t.webView)
+        let end = Date().addingTimeInterval(8)
+        try await pause(0.1)
+        while Date() < end {
+            if !t.webView.isLoading {
+                if t.webView.url == nil || t.loadError != nil { return }
+                if let ms = (try? await bridge.call("quietMs"))?["ms"]?.double, ms >= 400 { return }
+            }
+            try await pause(0.1)
+        }
+    }
+
+    /// Runs the action, waits for the page to settle and says what changed.
+    private func act(_ t: BrowserTab, _ bridge: PageBridge, _ action: () async throws -> Void) async throws -> String {
+        let before = try? await bridge.call("state")
+        let urlBefore = t.webView.url
+        _ = t.takeNotes()
+        _ = tabs.takePopupNote()
+        tabs.agentIsActing = true
+        defer { tabs.agentIsActing = false }
+        do { try await action() }
+        catch let e as PageBridge.Failure {
+            // The page navigated away under the call: that is a result, not an error.
+            if !t.webView.isLoading && t.webView.url == urlBefore { throw e }
+        }
+        try await pause(0.4)
+        try await settle(t)
+        let after = try? await bridge.call("state")
+        var out: [String] = []
+        if t.webView.url != urlBefore { out.append("URL changed to \(t.webView.url?.absoluteString ?? "about:blank")") }
+        else if before?["doc"] != after?["doc"] { out.append("the page reloaded") }
+        else if before?["mutations"] != after?["mutations"] { out.append("page content changed") }
+        let notes = t.takeNotes()
+        out += notes
+        if let p = tabs.takePopupNote() {
+            if let id = tabs.agentActiveID, let popup = tabs.tab(id) { try await settle(popup) }
+            out.append(p)
+        }
+        return out.isEmpty ? "nothing visible changed" : out.joined(separator: "; ")
+    }
+
+    private func flash(_ bridge: PageBridge, _ target: Any) async throws {
+        _ = try? await bridge.call("highlight", [target, 300])
+        try await pause(0.3)
+        _ = try? await bridge.call("clearHighlight")
+    }
+
+    private func page(_ t: BrowserTab) -> String {
+        "url: \(t.webView.url?.absoluteString ?? "about:blank")\ntitle: \(t.webView.title ?? "")\nloading: \(t.webView.isLoading)"
+    }
+
+    private func webURL(_ s: String) throws -> URL {
+        guard let u = AddressInput.webURL(s) else { throw ToolError(message: "not a web address: \(s.prefix(200))") }
+        return u
+    }
+
+    private func navigate(_ t: BrowserTab, _ to: String) async throws -> [Block] {
+        _ = t.takeNotes()
+        defer { tabs.agentIsActing = false }
+        if to == "back" || to == "forward" {
+            guard let item = to == "back" ? t.webView.backForwardList.backItem : t.webView.backForwardList.forwardItem else {
+                throw ToolError(message: "there is no page to go \(to) to")
+            }
+            onStatus("Going \(to)")
+            let host = Host.of(item.url)
+            try await site(host, "open \(host ?? "")")
+            tabs.agentIsActing = true
+            t.webView.go(to: item)
+        } else {
+            let url = try webURL(to)
+            let host = Host.of(url)
+            onStatus("Opening \(host ?? "")")
+            try await site(host, "open \(host ?? "")")
+            tabs.agentIsActing = true
+            t.load(url)
+        }
+        try await settle(t)
+        let notes = t.takeNotes()
+        if let e = t.loadError { throw ToolError(message: "the page failed to load: \(e)") }
+        return [.text(([page(t)] + notes).joined(separator: "\n"))]
+    }
+
+    private func formInput(_ t: BrowserTab, _ bridge: PageBridge, _ ref: String, _ value: JSONValue) async throws -> String {
+        onStatus("Filling in a field")
+        try await mutating(t, "type")
+        let d = try checked(await bridge.call("describe", [ref]))
+        if d["sensitive"]?.bool == true { throw ToolError(message: "sensitive field; the user must type this themselves") }
+        let any: Any = value.bool ?? value.string ?? value.text
+        try await flash(bridge, ref)
+        var r: JSONValue = .null
+        let receipt = try await act(t, bridge) { r = try await self.guarded(t, nil) { try await bridge.call("formInput", [ref, any, $0]) } }
+        return "\(d["role"]?.string ?? "field") \"\(d["name"]?.string ?? "")\" is now \"\(r["value"]?.string ?? "")\"; \(receipt)"
+    }
+
+    private func target(_ t: BrowserTab, _ i: JSONValue) throws -> Any? {
+        if let r = i["ref"]?.string { return r }
+        guard let c = i["coordinate"]?.array else { return nil }
+        guard c.count == 2, let x = c[0].double, let y = c[1].double else { throw ToolError(message: "coordinate must be [x, y]") }
+        guard let s = scales[t.id] else { throw ToolError(message: "take a screenshot before using coordinates") }
+        return s.css(x, y)
+    }
+
+    private func computer(_ t: BrowserTab, _ bridge: PageBridge, _ i: JSONValue) async throws -> [Block] {
+        let action = i["action"]?.string ?? ""
+        switch action {
+        case "left_click", "double_click", "long_press":
+            guard let target = try target(t, i) else { throw ToolError(message: "\(action) needs ref or coordinate") }
+            onStatus("Clicking")
+            try await mutating(t, "click")
+            let risk = try checked(await bridge.call("riskOf", [target]))
+            onStatus("Clicking \(risk["name"]?.string ?? "")")
+            let token = try await approval(risk, t)
+            try await flash(bridge, target)
+            var r: JSONValue = .null
+            let receipt = try await act(t, bridge) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
+            return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]
+        case "type":
+            guard let text = i["text"]?.string, !text.isEmpty else { throw ToolError(message: "type needs text") }
+            onStatus("Typing")
+            try await mutating(t, "type")
+            let d = try checked(await bridge.call("describeActive"))
+            if d["sensitive"]?.bool == true { throw ToolError(message: "sensitive field; the user must type this themselves") }
+            var r: JSONValue = .null
+            let receipt = try await act(t, bridge) { r = try self.checked(await bridge.call("typeText", [text])) }
+            return [.text("typed into \"\(d["name"]?.string ?? "")\", which now holds \"\(r["value"]?.string ?? "")\"; \(receipt)")]
+        case "key":
+            let key = i["text"]?.string ?? ""
+            onStatus("Pressing \(key)")
+            try await mutating(t, "type")
+            let token = key == "Enter" ? try await approval(try await bridge.call("riskOfEnter"), t) : nil
+            let receipt = try await act(t, bridge) { _ = try await self.guarded(t, token) { try await bridge.call("pressKey", [key, $0]) } }
+            return [.text("pressed \(key); \(receipt)")]
+        case "scroll":
+            onStatus("Scrolling")
+            try await site(t.host, "scroll on \(t.host ?? "")")
+            let direction = i["scroll_direction"]?.string ?? "down"
+            let r = try checked(await bridge.call("scroll", [try target(t, i) ?? NSNull(), direction, i["scroll_amount"]?.double ?? 0.8]))
+            try await settle(t)
+            let moved = r["moved"]?.int ?? 0
+            return [.text(moved == 0 ? "did not move; already at the end" : "scrolled \(direction) by \(abs(moved)) px, now at \(r["position"]?.int ?? 0) of \(r["max"]?.int ?? 0)")]
+        case "scroll_to":
+            guard let ref = i["ref"]?.string else { throw ToolError(message: "scroll_to needs ref") }
+            onStatus("Scrolling")
+            try await site(t.host, "scroll on \(t.host ?? "")")
+            let r = try checked(await bridge.call("scrollTo", [ref]))
+            try await settle(t)
+            return [.text("\(r["role"]?.string ?? "") \"\(r["name"]?.string ?? "")\" is in view")]
+        case "wait":
+            let s = min(max(i["duration"]?.double ?? 1, 0), 10)
+            onStatus("Waiting")
+            try await pause(s)
+            return [.text("waited \(s) seconds")]
+        case "screenshot", "zoom":
+            onStatus("Taking a screenshot")
+            try await site(t.host, "read \(t.host ?? "")")
+            // Let SwiftUI lay the tab out if it was just brought to the front.
+            try await pause(0.1)
+            let (image, scale) = try await bridge.snapshot()
+            var crop: CGRect?
+            if action == "zoom" {
+                guard let c = i["coordinate"]?.array, c.count == 2, let x = c[0].double, let y = c[1].double else { throw ToolError(message: "zoom needs coordinate") }
+                let w = PageBridge.shotWidth / 2, h = min(w, PageBridge.shotWidth * image.size.height / max(image.size.width, 1))
+                let full = PageBridge.shotWidth * image.size.height / max(image.size.width, 1)
+                crop = CGRect(x: min(max(x - w / 2, 0), w), y: min(max(y - h / 2, 0), max(full - h, 0)), width: w, height: h)
+            } else {
+                scales[t.id] = scale
+                markRead(t)
+            }
+            guard let data = PageBridge.jpeg(image, crop: crop) else { throw ToolError(message: "the screenshot failed") }
+            var out: [Block] = [.image(base64: data)]
+            if let crop { out.append(.text("2x crop of x \(Int(crop.minX))-\(Int(crop.maxX)), y \(Int(crop.minY))-\(Int(crop.maxY)). Keep using coordinates of the full screenshot.")) }
+            return out
+        default:
+            throw ToolError(message: "unknown action \"\(action)\"")
+        }
+    }
+}

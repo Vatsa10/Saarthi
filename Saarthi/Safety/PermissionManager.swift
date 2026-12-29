@@ -1,0 +1,116 @@
+import Foundation
+import Observation
+
+struct Card: Identifiable {
+    enum Kind {
+        case site(host: String, action: String)
+        case script(host: String, code: String)
+        case risk(Risk, host: String)
+        case plan(domains: [String], steps: [String])
+        case checkIn(title: String, message: String)
+    }
+    let id = UUID()
+    var kind: Kind
+}
+
+enum Answer: Equatable { case once, always, deny, approve, reject(String) }
+
+/// Site grants and the approval cards. The loop waits on `ask`; the page cannot reach any of this.
+@MainActor @Observable
+final class PermissionManager {
+    var mode: PermissionMode
+    private(set) var card: Card?
+    private(set) var cardsShown = 0
+    private(set) var alwaysHosts: Set<String>
+
+    @ObservationIgnored private var continuation: CheckedContinuation<Answer, Never>?
+    @ObservationIgnored private var taskHosts: Set<String> = []
+    @ObservationIgnored private var planHosts: Set<String> = []
+    @ObservationIgnored private var scriptHosts: Set<String> = []
+    @ObservationIgnored private let defaults: UserDefaults
+    /// Debug end-to-end runs only.
+    @ObservationIgnored var autoApproveHost: String?
+
+    init(mode: PermissionMode = .ask, defaults: UserDefaults = .standard) {
+        self.mode = mode
+        self.defaults = defaults
+        alwaysHosts = Set(defaults.stringArray(forKey: "alwaysHosts") ?? [])
+        scriptHosts = Set(defaults.stringArray(forKey: "scriptHosts") ?? [])
+    }
+
+    /// "Allow once" lasts until the next user message.
+    func beginTask() { taskHosts = [] }
+    func beginChat() { taskHosts = []; planHosts = [] }
+
+    func isGranted(_ host: String) -> Bool {
+        mode == .auto || host == autoApproveHost || alwaysHosts.contains(host) || taskHosts.contains(host) || planHosts.contains(host)
+    }
+
+    /// `action` completes "Claude wants to …", for example "read example.com". A nil host is a blank tab.
+    func allow(host: String?, action: String) async -> Bool {
+        guard let host, !isGranted(host) else { return true }
+        switch await ask(.site(host: host, action: action)) {
+        case .once: taskHosts.insert(host); return true
+        case .always: alwaysHosts.insert(host); save(); return true
+        default: return false
+        }
+    }
+
+    /// Asked every time, in every mode, on every site.
+    func approve(_ risk: Risk, host: String) async -> Bool { await ask(.risk(risk, host: host)) == .approve }
+
+    func approveScript(host: String, code: String) async -> Bool {
+        if scriptHosts.contains(host) { return true }
+        switch await ask(.script(host: host, code: code)) {
+        case .once: return true
+        case .always: scriptHosts.insert(host); save(); return true
+        default: return false
+        }
+    }
+
+    /// Returns nil when approved, otherwise the user's note.
+    func approvePlan(domains: [String], steps: [String]) async -> String? {
+        if mode == .auto { return nil }
+        switch await ask(.plan(domains: domains, steps: steps)) {
+        case .approve: planHosts.formUnion(domains.compactMap(Host.normalise)); return nil
+        case .reject(let note): return note
+        default: return ""
+        }
+    }
+
+    func checkIn(title: String, message: String) async -> Bool { await ask(.checkIn(title: title, message: message)) == .approve }
+
+    func answer(_ a: Answer) {
+        card = nil
+        let c = continuation
+        continuation = nil
+        c?.resume(returning: a)
+    }
+
+    func revoke(_ host: String) {
+        alwaysHosts.remove(host)
+        scriptHosts.remove(host)
+        save()
+    }
+    var standingHosts: [String] { alwaysHosts.union(scriptHosts).sorted() }
+
+    private func ask(_ kind: Card.Kind) async -> Answer {
+        if Task.isCancelled { return .deny }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { c in
+                // Stop may have arrived between the check above and here.
+                if Task.isCancelled { c.resume(returning: .deny); return }
+                continuation = c
+                cardsShown += 1
+                card = Card(kind: kind)
+            }
+        } onCancel: {
+            Task { @MainActor in self.answer(.deny) }
+        }
+    }
+
+    private func save() {
+        defaults.set(alwaysHosts.sorted(), forKey: "alwaysHosts")
+        defaults.set(scriptHosts.sorted(), forKey: "scriptHosts")
+    }
+}

@@ -1,0 +1,135 @@
+import Observation
+import UIKit
+import WebKit
+
+/// One web view with its navigation state and delegates.
+@MainActor @Observable
+final class BrowserTab: NSObject, Identifiable {
+    let id: Int
+    private(set) var url: URL?
+    private(set) var title = ""
+    private(set) var isLoading = false
+    private(set) var progress = 0.0
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var loadError: String?
+
+    @ObservationIgnored let webView: WKWebView
+    @ObservationIgnored weak var manager: TabManager?
+    /// Things worth telling the agent about its last action: dialogs, blocked links, downloads.
+    @ObservationIgnored var notes: [String] = []
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    @ObservationIgnored private var lastCrash = Date.distantPast
+
+    init(id: Int, configuration: WKWebViewConfiguration) {
+        self.id = id
+        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 600), configuration: configuration)
+        super.init()
+        webView.allowsBackForwardNavigationGestures = true
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        func watch<V>(_ key: KeyPath<WKWebView, V>, _ apply: @escaping (BrowserTab, WKWebView) -> Void) {
+            observations.append(webView.observe(key, options: [.initial]) { [weak self] w, _ in
+                MainActor.assumeIsolated { if let self { apply(self, w) } }
+            })
+        }
+        watch(\.url) { $0.url = $1.url }
+        watch(\.title) { $0.title = $1.title ?? "" }
+        watch(\.isLoading) { $0.isLoading = $1.isLoading }
+        watch(\.estimatedProgress) { $0.progress = $1.estimatedProgress }
+        watch(\.canGoBack) { $0.canGoBack = $1.canGoBack }
+        watch(\.canGoForward) { $0.canGoForward = $1.canGoForward }
+    }
+
+    var host: String? { Host.of(webView.url) }
+
+    func load(_ url: URL) {
+        loadError = nil
+        webView.load(URLRequest(url: url))
+    }
+
+    func takeNotes() -> [String] {
+        defer { notes = [] }
+        return notes
+    }
+}
+
+extension BrowserTab: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if action.shouldPerformDownload {
+            notes.append("download blocked; this browser does not download files")
+            return decisionHandler(.cancel)
+        }
+        let url = action.request.url
+        let scheme = url?.scheme?.lowercased() ?? ""
+        let mainFrame = action.targetFrame?.isMainFrame ?? true
+        if ["http", "https"].contains(scheme) || url?.absoluteString == "about:blank" || (!mainFrame && ["about", "blob", "data"].contains(scheme)) {
+            return decisionHandler(.allow)
+        }
+        notes.append("blocked a link to another app (\(scheme):)")
+        decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.canShowMIMEType { return decisionHandler(.allow) }
+        notes.append("download blocked; this browser does not download files")
+        decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { loadError = nil }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
+
+    private func failed(_ error: Error) {
+        let e = error as NSError
+        // Cancelled, or a policy decision made above.
+        if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && e.code == 102) { return }
+        loadError = e.localizedDescription
+        notes.append("the page failed to load: \(e.localizedDescription)")
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // Reload once; a page that keeps crashing stays down.
+        guard Date().timeIntervalSince(lastCrash) > 30 else { loadError = "This page keeps crashing."; return }
+        lastCrash = Date()
+        notes.append("the page crashed and was reloaded")
+        webView.reload()
+    }
+}
+
+extension BrowserTab: WKUIDelegate {
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        manager?.openPopup(from: self, configuration: configuration)
+    }
+
+    func webViewDidClose(_ webView: WKWebView) { manager?.close(id) }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        dialog(message, frame, cancel: false, prompt: nil) { _, _ in completionHandler() }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        dialog(message, frame, cancel: true, prompt: nil) { ok, _ in completionHandler(ok) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        dialog(prompt, frame, cancel: true, prompt: defaultText ?? "") { ok, text in completionHandler(ok ? text : nil) }
+    }
+
+    private func dialog(_ message: String, _ frame: WKFrameInfo, cancel: Bool, prompt: String?, done: @escaping (Bool, String?) -> Void) {
+        if manager?.agentIsActing == true {
+            notes.append("dialog \(cancel ? "cancelled" : "dismissed"): \"\(message.prefix(300))\"")
+            return done(false, nil)
+        }
+        var top = webView.window?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        guard let top else { return done(false, nil) }
+        let alert = UIAlertController(title: frame.securityOrigin.host, message: message, preferredStyle: .alert)
+        if let prompt { alert.addTextField { $0.text = prompt } }
+        if cancel { alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in done(false, nil) }) }
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in done(true, alert.textFields?.first?.text) })
+        top.present(alert, animated: true)
+    }
+}
