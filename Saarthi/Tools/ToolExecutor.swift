@@ -76,7 +76,7 @@ final class ToolExecutor: ToolRunning {
         let opens = ["tabs_create", "open_pages"].contains(call.name)
         let tab = call.input["tabId"]?.int ?? tabs.agentActiveID ?? 0
         let held = trust[tab] ?? (known.contains(tab) ? .asRead : .unknown)
-        guard !halted, opens || held.permits(call) else {
+        guard !halted || PageTrust.looks(call), opens || held.permits(call) else {
             halted = true
             result.isError = true
             result.content = [.text("not run: the page changed, read it again")] + (reminder.map { [.text("<system-reminder>\($0)</system-reminder>")] } ?? [])
@@ -511,7 +511,7 @@ final class ToolExecutor: ToolRunning {
         try await flash(bridge, ref)
         var r: JSONValue = .null
         let receipt = try await act(t, bridge, skip: ref) { r = try await self.guarded(t, nil) { try await bridge.call("formInput", [ref, any, $0]) } }
-        return "\(d["role"]?.string ?? "field") \"\(d["name"]?.string ?? "")\" is now \"\(r["value"]?.string ?? "")\"; \(receipt)"
+        return "\(d["role"]?.string ?? "field") \"\(d["name"]?.string ?? "")\" is now \"\(r["value"]?.string ?? "")\"; \(receipt == "nothing visible changed" ? "nothing else changed" : receipt)"
     }
 
     /// Refuses a click by coordinates when that part of the page no longer looks as in the model's screenshot.
@@ -556,7 +556,7 @@ final class ToolExecutor: ToolRunning {
             var r: JSONValue = .null
             let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
             if let point, receipt == "nothing visible changed" { misses.append(point) } else { misses = [] }
-            focused = ["textbox", "searchbox", "combobox"].contains(r["role"]?.string ?? "")
+            focused = ["textbox", "searchbox", "combobox", "checkbox", "radio", "switch"].contains(r["role"]?.string ?? "")
             return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]
         case "type":
             guard let text = i["text"]?.string, !text.isEmpty else { throw ToolError(message: "type needs text") }

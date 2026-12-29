@@ -19,7 +19,7 @@ enum SystemPrompt {
     deletion to check whether it worked; read the page.
     - After two failures of the same action, try another route or ask the user.
     - Put several calls in one reply when they follow from one reading of the page: fill all the fields of a form and press its button, or click and \
-    then read. They run in order. After a click that changes the page, only calls that read still run; the others answer "not run".
+    then read. They run in order. After a click that changes the page, calls that read, scroll or open a full address still run; the others answer "not run".
     - The result of an action lists new and changed elements with their refs. Use them directly; call read_page only when you need more of the page.
     - To compare sites, dates or routes, open them together with open_pages: it loads several pages at once and returns their text. Calls in one reply \
     may also act in different tabs; give each its tabId.

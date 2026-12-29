@@ -406,7 +406,9 @@ final class PageTests: XCTestCase {
         let save = try ref("button \"Save\"", t), name = try ref("\"Name\"", t)
         let r = try await reply([("computer", ["action": "left_click", "ref": .string(save)]), ("form_input", ["ref": .string(name), "value": "Late"]), ("get_page_text", [:])])
         XCTAssertFalse(r[0].isError)
-        XCTAssertTrue(r[1].isError && r[2].isError, "nothing runs after a refused call")
+        XCTAssertTrue(r[1].isError, "no action runs after the page changed")
+        XCTAssertFalse(r[2].isError, "reading still does: " + r[2].text)
+        XCTAssertFalse(r[2].text.contains("Saved: Late"), r[2].text)
         XCTAssertTrue(r[1].text.contains("the page changed, read it again"))
     }
 
@@ -589,5 +591,30 @@ final class PageTests: XCTestCase {
         let r = try await result
         XCTAssertEqual(tabs.tabs.count, 1)
         XCTAssertEqual(r.text.components(separatedBy: "not opened").count, 3, r.text)
+    }
+
+    func testWhatStillRunsAfterThePageChanged() {
+        func c(_ name: String, _ input: JSONValue) -> ToolCall { ToolCall(id: "t", name: name, input: input) }
+        let t = PageTrust.unknown
+        XCTAssertTrue(t.permits(c("navigate", ["url": "https://fixture.test/b"])))
+        XCTAssertTrue(t.permits(c("computer", ["action": "scroll", "scroll_direction": "down"])))
+        XCTAssertTrue(t.permits(c("get_page_text", [:])))
+        XCTAssertFalse(t.permits(c("navigate", ["url": "back"])), "where back leads depends on what happened")
+        XCTAssertFalse(t.permits(c("computer", ["action": "scroll", "ref": "ref_1"])))
+        XCTAssertFalse(t.permits(c("computer", ["action": "left_click", "ref": "ref_1"])))
+        XCTAssertFalse(t.permits(c("form_input", ["ref": "ref_1", "value": "a"])))
+    }
+
+    func testReadingRunsAfterAFailedClickButActingDoesNot() async throws {
+        try await open("form")
+        let t = try await run("read_page", [:]).text
+        executor.beginReply()
+        func call(_ name: String, _ input: JSONValue) async throws -> ToolResult { n += 1; return try await executor.run(ToolCall(id: "t\(n)", name: name, input: input)) }
+        let miss = try await call("computer", ["action": "left_click", "ref": "ref_9999"])
+        XCTAssertTrue(miss.isError)
+        let fill = try await call("form_input", ["ref": .string(try ref(#"textbox "Name""#, t)), "value": "Ada"])
+        XCTAssertTrue(fill.text.contains("not run"), fill.text)
+        let read = try await call("get_page_text", [:])
+        XCTAssertFalse(read.isError, read.text)
     }
 }

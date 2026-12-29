@@ -19,8 +19,14 @@ enum PageTrust: Equatable {
         }
     }
 
+    /// Calls that name everything they need: a full address, or scrolling the page as a whole.
+    static func standsAlone(_ c: ToolCall) -> Bool {
+        if c.name == "navigate" { return !["back", "forward"].contains(c.input["url"]?.string ?? "back") }
+        return c.name == "computer" && c.input["action"]?.string == "scroll" && c.input["ref"] == nil && c.input["coordinate"] == nil
+    }
+
     func permits(_ c: ToolCall) -> Bool {
-        if self == .asRead || Self.looks(c) { return true }
+        if self == .asRead || Self.looks(c) || Self.standsAlone(c) { return true }
         guard self == .focusOnly else { return false }
         if c.name == "form_input" { return true }
         guard c.name == "computer" else { return false }
@@ -32,7 +38,7 @@ enum PageTrust: Equatable {
         }
     }
 
-    /// `moved`: the document or address changed. `focused`: the click landed in a text field.
+    /// `moved`: the document or address changed. `focused`: the click landed in a text field, checkbox or radio button.
     func after(_ c: ToolCall, moved: Bool, focused: Bool) -> PageTrust {
         if Self.looks(c) { return self }
         if moved { return .unknown }

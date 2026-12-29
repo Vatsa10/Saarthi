@@ -64,7 +64,7 @@ struct LoopGuard {
         if count >= 3 { return .warn }
         trail = trail.suffix(11) + [key]
         if call.name == "computer" || call.name == "form_input", !PageTrust.looks(call) {
-            let still = result.isError || result.text.contains("nothing visible changed") || result.text.contains("did not move")
+            let still = result.isError || result.text.contains("nothing visible changed") || result.text.contains("nothing else changed") || result.text.contains("did not move")
             idle = still ? idle + 1 : 0
         }
         // First one other route, then the user.

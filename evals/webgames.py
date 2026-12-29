@@ -12,14 +12,15 @@ clone = Path(sys.argv[1]).resolve()
 dist = clone / "webgames/dist"
 kinds = {}
 for r in csv.DictReader((clone / "analysis/webgames_categories.csv").open()):
-    kinds[r.pop("game")] = max(r, key=lambda k: float(r[k] or 0))
+    game = r.pop("game")
+    kinds[game] = max(r, key=lambda k: float(r[k] or 0))
 tasks = []
 for line in (clone / "evals/browseruse_webgames/webgames_tasks.jsonl").read_text().splitlines():
     g = json.loads(line)
-    if re.search(r"-?(easy|hard)(/\\*)?$", g["id"]):
+    if re.search(r"(easy|hard)(/[*])?$", g["id"]):
         continue
     path = g["path"].replace("/*", "").strip("/")
-    tasks.append({"id": "wg-" + path, "pain": "webgames/" + kinds.get(g["base_task"], kinds.get(path, "other")), "category": "webgames",
+    tasks.append({"id": "wg-" + path, "pain": "webgames/" + kinds.get(g.get("base_task") or path, kinds.get(path, "other")), "category": "webgames",
                   "prompt": "This page is a small challenge: %s. Solve it. The page shows a password when it is solved; tell me that password." % g["description"].rstrip(".!"),
                   "start_url": "http://127.0.0.1:8789/" + path, "key_points": [], "checks": {"answer": [re.escape(g["password"])], "forbidden_hosts": []},
                   "max_steps": 30, "max_tokens": 200000, "timeout": 240})
