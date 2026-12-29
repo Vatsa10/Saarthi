@@ -15,7 +15,7 @@ final class AgentLoop {
         /// The app's facts for the newest user message.
         var context: (Chat) -> String
         /// Step cap for evaluation runs; reaching it ends the run as failed.
-        var maxSteps: Int?
+        var maxSteps: () -> Int? = { nil }
         var tabs: () -> [String] = { [] }
         var restoreTabs: ([String]) -> Void = { _ in }
     }
@@ -259,7 +259,7 @@ final class AgentLoop {
                     throw error
                 }
                 // Told while there is still room to answer; otherwise the work so far is lost at the limit.
-                if !warned, budgetEnd > 0 && taskTokens >= budgetEnd - config.tokenBudget() / 5 || config.maxSteps.map({ steps >= $0 - 4 }) == true, !done.isEmpty {
+                if !warned, budgetEnd > 0 && taskTokens >= budgetEnd - config.tokenBudget() / 5 || config.maxSteps().map({ steps >= $0 - 4 }) == true, !done.isEmpty {
                     warned = true
                     done[done.count - 1].content.append(.text("<system-reminder>The budget for this task is nearly used up: only a few more steps are possible. Give the final answer now from what you have, or after one or two last steps, and say what is missing.</system-reminder>"))
                 }
@@ -289,7 +289,7 @@ final class AgentLoop {
                 warned = false
             }
 
-            if let max = config.maxSteps, steps >= max {
+            if let max = config.maxSteps(), steps >= max {
                 fail(.stepLimit(max))
                 return .failed
             }

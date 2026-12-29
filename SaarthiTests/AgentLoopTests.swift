@@ -333,4 +333,30 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertEqual(loop.lastError, "no credit")
         XCTAssertTrue(loop.chat.items.last!.text.hasPrefix("no credit (SA-22)\n1. "), loop.chat.items.last!.text)
     }
+
+    func testDebugServerNeedsItsToken() async throws {
+        var state = "idle", started: [[String: Any]] = [], cancelled = 0
+        let server = DebugServer(token: "0123456789abcdef", state: { state }, start: { started.append($0); state = "running" }, cancel: { cancelled += 1; state = "idle" })
+        try server.listen(on: 18791)
+        defer { server.close() }
+        func ask(_ path: String, _ method: String = "GET", token: String? = "0123456789abcdef", body: String? = nil) async throws -> (Int, String) {
+            var r = URLRequest(url: URL(string: "http://127.0.0.1:18791" + path)!)
+            r.httpMethod = method
+            r.setValue(token, forHTTPHeaderField: "X-Saarthi-Token")
+            r.httpBody = body.map { Data($0.utf8) }
+            let (d, h) = try await URLSession.shared.data(for: r)
+            return ((h as! HTTPURLResponse).statusCode, String(decoding: d, as: UTF8.self))
+        }
+        try await eventually("listening") { (try? await ask("/status"))?.0 == 200 }
+        let refused = try await ask("/task", "POST", token: nil, body: #"{"e2ePrompt":"x"}"#)
+        XCTAssertEqual(refused.0, 403)
+        XCTAssertTrue(started.isEmpty)
+        let ok = try await ask("/task", "POST", body: #"{"evalTaskId":"a1","e2ePrompt":"नमस्ते"}"#)
+        XCTAssertEqual(ok.0, 200)
+        XCTAssertEqual(started.first?["e2ePrompt"] as? String, "नमस्ते")
+        let second = try await ask("/task", "POST", body: "{}")
+        XCTAssertEqual(second.0, 409, "one task at a time")
+        _ = try await ask("/cancel", "POST")
+        XCTAssertEqual(cancelled, 1)
+    }
 }

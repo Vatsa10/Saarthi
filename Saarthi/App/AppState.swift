@@ -24,9 +24,21 @@ final class AppState {
         #endif
     }
 
+    /// The model of this run: a debug argument, or the user's choice.
+    static func model(_ settings: Settings) -> String {
+        #if DEBUG
+        if let m = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["model"] as? String { return m }
+        #endif
+        return settings.model
+    }
+
+    private static func applyLimits() {
+        ContextManager.compactAbove = debugInt("compactAt") ?? ContextManager.limits.compact
+        ContextManager.summariseAbove = debugInt("summariseAt") ?? ContextManager.limits.summarise
+    }
+
     init() {
-        if let n = Self.debugInt("compactAt") { ContextManager.compactAbove = n }
-        if let n = Self.debugInt("summariseAt") { ContextManager.summariseAbove = n }
+        Self.applyLimits()
         let settings = settings, tabs = tabs
         let mode = PermissionMode(rawValue: UserDefaults.standard.string(forKey: "permissionMode") ?? "") ?? .ask
         let permissions = PermissionManager(mode: mode)
@@ -36,15 +48,15 @@ final class AppState {
         let executor = ToolExecutor(tabs: tabs, permissions: permissions, find: FindTool(client: client) { box.loop?.addUsage($0) })
         executor.javascriptEnabled = { settings.allowJavaScript }
         let loop = AgentLoop(client: client, tools: executor, permissions: permissions, store: ChatStore(), config: .init(
-            model: { settings.model },
-            fallback: { Settings.fallback(for: settings.model) },
+            model: { Self.model(settings) },
+            fallback: { Settings.fallback(for: Self.model(settings)) },
             tokenBudget: { Self.debugInt("tokenBudget") ?? settings.tokenBudget },
             javascript: { settings.allowJavaScript },
             context: {
                 SystemPrompt.context(device: UIDevice.current.model, viewport: tabs.selected.webView.bounds.size, mode: permissions.mode,
                                      tabs: tabs.agentTabList, todo: $0.todo, notes: $0.notes)
             },
-            maxSteps: Self.debugInt("maxSteps"),
+            maxSteps: { Self.debugInt("maxSteps") },
             tabs: { tabs.agentURLs },
             restoreTabs: { tabs.restore($0) }))
         box.loop = loop
@@ -105,9 +117,31 @@ final class AppState {
     }
 
     #if DEBUG
+    @ObservationIgnored private var debugServer: DebugServer?
+    @ObservationIgnored private var evalRunning = false
+
+    /// The arguments replace the launch arguments, so a task sees the same app either way.
+    private func runEval(_ args: [String: Any]) {
+        UserDefaults.standard.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
+        guard let id = args["evalTaskId"] as? String, let prompt = args["e2ePrompt"] as? String else { return }
+        Self.applyLimits()
+        permissions.mode = PermissionMode(rawValue: args["permissionMode"] as? String ?? "") ?? .ask
+        evalRunning = true
+        Task {
+            await EvalRecorder(id: id, app: self).run(prompt)
+            evalRunning = false
+        }
+    }
+
     /// Launch arguments for the automated runs: -startURL, -e2ePrompt.
     func runLaunchArguments() async {
         let d = UserDefaults.standard
+        if let port = Self.debugInt("debugPort"), let token = d.string(forKey: "debugToken"), token.count >= 16 {
+            let server = DebugServer(token: token, state: { [unowned self] in evalRunning || loop.isActive ? "running" : "idle" },
+                                     start: { [unowned self] in runEval($0) }, cancel: { [unowned self] in loop.stop() })
+            do { try server.listen(on: UInt16(port)) } catch { print("debug server: \(error)") }
+            debugServer = server
+        }
         if d.string(forKey: "evalTaskId") == nil, let s = d.string(forKey: "startURL"), let u = AddressInput.webURL(s) { tabs.selected.load(u) }
         guard let prompt = d.string(forKey: "e2ePrompt") else { return }
         if let id = d.string(forKey: "evalTaskId") { return await EvalRecorder(id: id, app: self).run(prompt) }

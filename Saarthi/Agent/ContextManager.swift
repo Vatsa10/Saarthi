@@ -5,8 +5,9 @@ struct ContextManager: Equatable {
     enum Action { case none, compact, summarise }
 
     /// Debug runs lower these with -compactAt and -summariseAt.
-    static var compactAbove = 80_000
-    static var summariseAbove = 150_000
+    static let limits = (compact: 80_000, summarise: 150_000)
+    static var compactAbove = limits.compact
+    static var summariseAbove = limits.summarise
 
     private var threshold = compactAbove
     private var measuring = false

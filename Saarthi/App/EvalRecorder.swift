@@ -27,6 +27,7 @@ final class EvalRecorder {
         // Nobody answers cards in a run. "deny" refuses all; "approve,deny" gives answers in order, repeating the last.
         app.permissions.scriptedAnswers = (d.string(forKey: "evalCards") ?? "deny").split(separator: ",").map { $0 == "approve" ? .approve : .deny }
         let mark = app.permissions.onCard
+        defer { app.permissions.onCard = mark }
         app.permissions.onCard = { [weak self] open in
             mark(open)
             guard open, let self, let kind = app.permissions.card?.kind else { return }
@@ -100,7 +101,7 @@ final class EvalRecorder {
             "usage": Self.json(run?.usage ?? Usage()),
             "cardsShown": .int(app.permissions.cardsShown),
             "conversationProblem": loop.chat.conversation.problem.map(JSONValue.string) ?? .null,
-            "model": .string(app.settings.model),
+            "model": .string(AppState.model(app.settings)),
             "error": loop.lastError.map(JSONValue.string) ?? .null
         ]
         try? result.data.write(to: folder.appending(path: "result.json"), options: .atomic)

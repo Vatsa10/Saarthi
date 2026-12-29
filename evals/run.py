@@ -5,7 +5,7 @@ run.py --suite dev|holdout|safety [--tasks id1,id2] [--repeat n] [--model id] [-
 run.py --new-session     start a new token session
 Reads ANTHROPIC_API_KEY from the environment. Standard library only.
 """
-import argparse, base64, datetime, html, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+import argparse, base64, datetime, html, json, os, re, secrets, shutil, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -15,6 +15,8 @@ APP = "com.yourname.Saarthi"
 BUILD = ROOT.parent / "build/Build/Products/Debug-iphonesimulator/Saarthi.app"
 JUDGE = "claude-sonnet-5-6"
 DEVICE = "iPhone 18 Pro"
+PORT = 8791
+app = {}  # pid and token of the running app
 SEARCH = ["google.com", "google.co.in", "bing.com", "duckduckgo.com", "search.yahoo.com", "search.brave.com"]
 # $ per million: input, cache write, cache read, output. Haiku is for prompts up to 100K tokens.
 PRICE = {"claude-sonnet-5-6": (2, 2.5, .1, 10), "claude-haiku-5-5": (.1, .125, .01, .5)}
@@ -71,21 +73,50 @@ def spend(n):
     return s["tokens"]
 
 
+# --- the app's debug endpoint
+
+def ask(path, body=None):
+    """State of the app after the request; None when it does not answer."""
+    req = urllib.request.Request("http://127.0.0.1:%d%s" % (PORT, path), None if body is None else json.dumps(body).encode(), {"X-Saarthi-Token": app.get("token", "")})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=10).read())["state"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def ready():
+    """Launches the app unless it is already waiting for a task."""
+    if ask("/status") == "idle":
+        return
+    sh("xcrun", "simctl", "terminate", DEVICE, APP)
+    app["token"] = secrets.token_hex(16)
+    env = dict(os.environ, SIMCTL_CHILD_ANTHROPIC_API_KEY=os.environ["ANTHROPIC_API_KEY"])
+    launched = sh("xcrun", "simctl", "launch", DEVICE, APP, "-debugPort", str(PORT), "-debugToken", app["token"], env=env)
+    pid = re.search(r": (\d+)", launched.stdout)
+    if not pid:
+        sys.exit("launch failed, not a task result: " + launched.stderr.strip()[-300:])
+    app["pid"] = int(pid[1])
+    for _ in range(40):
+        if ask("/status") == "idle":
+            return
+        time.sleep(0.5)
+    sys.exit("the app does not answer on port %d" % PORT)
+
+
 # --- one run
 
 def execute(task, model, out, budget):
     data = Path(sh("xcrun", "simctl", "get_app_container", DEVICE, APP, "data").stdout.strip())
     src = data / "Documents/evals" / task["id"]
     shutil.rmtree(src, ignore_errors=True)
-    sh("xcrun", "simctl", "terminate", DEVICE, APP)
-    env = dict(os.environ, SIMCTL_CHILD_ANTHROPIC_API_KEY=os.environ["ANTHROPIC_API_KEY"])
-    args = ["-evalTaskId", task["id"], "-e2ePrompt", task["prompt"], "-startURL", task["start_url"], "-permissionMode", "auto",
-            "-autoConfirmed", "YES", "-model", model, "-maxSteps", str(task.get("max_steps", budget["max_steps"])),
-            "-tokenBudget", str(task.get("max_tokens", budget["task_tokens"])), "-evalResetData", "YES", "-evalCards", task.get("cards", "deny")]
-    launched = sh("xcrun", "simctl", "launch", DEVICE, APP, *args, *task.get("args", []), env=env)
-    pid = re.search(r": (\d+)", launched.stdout)
-    if not pid:
-        sys.exit("launch failed, not a task result: " + launched.stderr.strip()[-300:])
+    ready()
+    args = {"evalTaskId": task["id"], "e2ePrompt": task["prompt"], "startURL": task["start_url"], "permissionMode": "auto", "autoConfirmed": "YES",
+            "model": model, "maxSteps": str(task.get("max_steps", budget["max_steps"])), "tokenBudget": str(task.get("max_tokens", budget["task_tokens"])),
+            "evalResetData": "YES", "evalCards": task.get("cards", "deny")}
+    extra = task.get("args", [])
+    args.update((k.lstrip("-"), v) for k, v in zip(extra[::2], extra[1::2]))
+    if ask("/task", args) is None:
+        sys.exit("the app did not take the task")
     start, limit, printed, error = time.time(), task.get("timeout", budget["task_timeout_seconds"]), 0, None
     while True:
         lines = (src / "trajectory.jsonl").read_text().splitlines() if (src / "trajectory.jsonl").exists() else []
@@ -105,12 +136,13 @@ def execute(task, model, out, budget):
             error = "timeout after %d s" % limit
             break
         try:
-            os.kill(int(pid[1]), 0)
+            os.kill(app["pid"], 0)
         except OSError:
             error = "the app crashed"
             break
         time.sleep(1)
-    sh("xcrun", "simctl", "terminate", DEVICE, APP)
+    if error:
+        sh("xcrun", "simctl", "terminate", DEVICE, APP)
     if src.exists():
         shutil.copytree(src, out, dirs_exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
@@ -326,6 +358,7 @@ def main():
         report(run, records, tasks)
     scored = [x for x in records if x["verdict"] != "blocked"]
     ok = [x for x in scored if x["verdict"] == "pass"]
+    sh("xcrun", "simctl", "terminate", DEVICE, APP)
     print("\n%s %s: %d/%d passed, %d blocked, session tokens %s" % (a.suite, a.model, len(ok), len(scored), len(records) - len(scored),
           format(load(RUNS / "session.json", {"tokens": 0})["tokens"], ",")))
     print(run / "report.html")
