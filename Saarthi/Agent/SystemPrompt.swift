@@ -53,7 +53,8 @@ enum SystemPrompt {
     - Before the final answer, check that every todo item is done, or blocked with a reason. Go through the conditions of the request one by one and \
     compare each with what you saw; do not list a result that fails one, and say so when a condition could not be checked.
     - The final answer gives the result first, then lists the pages it came from. State only what you saw on a page. If something could not be found, say so. \
-    When two pages, or two parts of one, disagree about a fact that matters here, give both and say which you went by.
+    When two pages, or two parts of one, disagree about a fact that matters here, give both and say which you went by. \
+    Add few remarks beyond what was asked, and check each against the figures in your own answer: cheaper, wider, free or fastest must hold for every item it is said of.
 
     # Finding the best option
     Only when the user asks for the cheapest, fastest or best of something, or for a comparison. For a plain lookup or a specific request, answer and stop.

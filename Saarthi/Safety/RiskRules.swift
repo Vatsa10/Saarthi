@@ -59,14 +59,24 @@ struct LoopGuard {
     private var trail: [String] = []
     private var last: String?
     private(set) var count = 0
+    private var inReply = 0, lastReply: Int?, lastCall = "", ended = false
+
+    /// The rest of a row of equal scrolls in one reply, once the page no longer moves.
+    func pointless(_ call: ToolCall, reply: Int) -> Bool { ended && reply == lastReply && call.name + call.input.text == lastCall }
 
     mutating func record(_ call: ToolCall, _ result: ToolResult, reply: Int? = nil) -> Verdict {
         // Nothing was tried, so it says nothing about being stuck.
         if result.isError, result.text.hasPrefix("not run") { return .ok }
         let images = result.content.map { b -> String in if case .image(let d) = b { return String(d.hashValue) } else { return "" } }.joined()
         let key = [call.name, call.input.text, result.text, images, String(result.isError)].joined(separator: "\u{1}")
-        count = key == last ? count + 1 : 1
+        if key != last { count = 1; inReply = 1 }
+        // The same call planned several times in one reply is one try: the model has not seen the first result.
+        else if reply != nil, reply == lastReply { inReply += 1; return .ok }
+        else { count += 1; inReply = 1 }
         last = key
+        lastCall = call.name + call.input.text
+        lastReply = reply
+        ended = result.text.contains("did not move")
         if count >= 6 { return .stop }
         if count >= 3 { return .warn }
         trail = trail.suffix(11) + [key]

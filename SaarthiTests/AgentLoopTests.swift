@@ -137,13 +137,28 @@ final class AgentLoopTests: XCTestCase {
     }
 
     func testLoopGuardWarnsAtThreeAndStopsAtSix() async {
-        make(.auto, (0..<10).map { toolStep($0, input: ["same": 1]) })
+        make(.auto, (0..<6).map { toolStep($0, input: ["same": 1]) } + [end])
         loop.send("go")
         await loop.finished()
         XCTAssertEqual(tools.calls.count, 6)
         let warned = loop.chat.conversation.toolResults.map { $0.text.contains("repeating yourself") }
         XCTAssertEqual(warned, [false, false, true, true, true, true])
         XCTAssertTrue(loop.lastError?.contains("6 times") == true)
+        XCTAssertEqual(StubProtocol.requests.last?["tool_choice"], ["type": "none"], "it still answers from what it has")
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        XCTAssertEqual(loop.run?.status, .failed)
+        assertValid()
+    }
+
+    func testARowOfScrollsInOneReplyIsOneTry() async {
+        let scroll: (Int) -> JSONValue = { SSE.tool("s\($0)", "computer", ["action": "scroll", "scroll_direction": "down"]) }
+        make(.auto, [SSE.message((0..<8).map(scroll), stop: "tool_use"), end])
+        tools.handler = { _ in "did not move; already at the end" }
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(tools.calls.count, 1, "the rest is pointless")
+        XCTAssertNil(loop.lastError)
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
         assertValid()
     }
 
