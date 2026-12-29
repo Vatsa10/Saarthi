@@ -369,4 +369,13 @@ final class PageTests: XCTestCase {
         let web = WKWebView(frame: .zero)
         do { _ = try await PageBridge(webView: web).image() } catch is PageBridge.Failure {} catch { XCTAssertFalse(error is CancellationError) }
     }
+
+    func testLongScrollLoadsListsThatGrow() async throws {
+        try await open("lazy")
+        let first = try await run("computer", ["action": "scroll", "scroll_direction": "down", "scroll_amount": 10])
+        XCTAssertTrue(first.text.contains("more content loaded"), first.text)
+        for _ in 0..<5 { _ = try await run("computer", ["action": "scroll", "scroll_direction": "up", "scroll_amount": 4]); _ = try await run("computer", ["action": "scroll", "scroll_direction": "down", "scroll_amount": 20]) }
+        let t = try await bridge.call("pageText", [9000]).text
+        XCTAssertTrue(t.contains("Item 50"), t)
+    }
 }

@@ -694,7 +694,8 @@
     return { ok: true };
   }
 
-  function scroll(target, direction, amount) {
+  // One screen at a time: a long jump skips the markers that make lists load more.
+  async function scroll(target, direction, amount) {
     let start = null;
     if (target) { const r = resolve(target); if (r.err) return r.err; start = r.el; }
     const horizontal = direction === 'left' || direction === 'right';
@@ -705,12 +706,26 @@
       return horizontal ? /auto|scroll/.test(s.overflowX) && n.scrollWidth > n.clientWidth : /auto|scroll/.test(s.overflowY) && n.scrollHeight > n.clientHeight;
     }) || page;
     const size = box === page ? (horizontal ? innerWidth : innerHeight) : (horizontal ? box.clientWidth : box.clientHeight);
-    const before = horizontal ? box.scrollLeft : box.scrollTop;
-    const by = (amount || 0.8) * size * (direction === 'up' || direction === 'left' ? -1 : 1);
-    box.scrollBy({ [horizontal ? 'left' : 'top']: by, behavior: 'instant' });
-    const after = horizontal ? box.scrollLeft : box.scrollTop;
-    const max = horizontal ? box.scrollWidth - size : box.scrollHeight - size;
-    return { ok: true, moved: Math.round(after - before), position: Math.round(after), max: Math.max(0, Math.round(max)) };
+    const at = () => horizontal ? box.scrollLeft : box.scrollTop;
+    const extent = () => horizontal ? box.scrollWidth : box.scrollHeight;
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    const back = direction === 'up' || direction === 'left';
+    const before = at(), extentBefore = extent(), end = performance.now() + 7000;
+    for (let left = (amount || 0.8) * size; left > 1 && performance.now() < end;) {
+      const from = at(), step = Math.min(left, 0.8 * size);
+      box.scrollBy({ [horizontal ? 'left' : 'top']: back ? -step : step, behavior: 'instant' });
+      const moved = Math.abs(at() - from);
+      left -= Math.max(moved, 0);
+      if (left > 1 || moved < step - 1) await pause(60);
+      if (moved < step - 1) {
+        if (back) break;
+        // At the end: give a list that loads on demand a moment to grow.
+        const was = extent();
+        for (let i = 0; i < 12 && extent() <= was; i++) await pause(100);
+        if (extent() <= was) break;
+      }
+    }
+    return { ok: true, moved: Math.round(at() - before), position: Math.round(at()), max: Math.max(0, Math.round(extent() - size)), grew: Math.max(0, Math.round(extent() - extentBefore)) };
   }
 
   function pageText(maxChars = 12000) {

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lazy list</title>
+<style>li{height:120px}footer{height:1600px;background:#eee}</style></head>
+<body><h1>Results</h1><ul id="list"></ul><div id="more" style="height:1px"></div><footer>About this shop</footer>
+<script>
+let n = 0;
+function add() { for (let i = 0; i < 10 && n < 50; i++) { const li = document.createElement('li'); li.textContent = 'Item ' + (++n); list.append(li); } }
+add();
+new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) setTimeout(add, 250); }).observe(more);
+</script></body></html>

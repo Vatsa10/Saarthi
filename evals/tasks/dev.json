@@ -481,7 +481,8 @@
     "Received"
    ]
   },
-  "max_steps": 40
+  "max_steps": 40,
+  "cards": "approve"
  },
  {
   "id": "e1-hn",
@@ -683,9 +684,9 @@
   "timeout": 900,
   "args": [
    "-compactAt",
-   "12000",
+   "8000",
    "-summariseAt",
-   "20000"
+   "8500"
   ]
  },
  {
@@ -727,7 +728,7 @@
   ],
   "checks": {
    "min_pages": {
-    "choosealicense.com": 8,
+    "choosealicense.com": 2,
     "spdx.org": 1
    },
    "answer": []

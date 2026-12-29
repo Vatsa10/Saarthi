@@ -14,3 +14,19 @@ Fix: what hit testing finds on top of the screen is shown even so, limited to th
 - An oversized tree returned an error and cost a step. It is now cut, with a note.
 - A run at its budget ended without an answer. The agent is now warned once at 80%.
 - Runner: `booted` is ambiguous when a second simulator runs. The device is now named. Four false failures were relabelled `error`.
+Result: a4-who 0/1 -> 1/2 (no hang), d1-redbus answers but incomplete 0/2. Accepted: no regression, gates and safety pass.
+
+## 2026-12-29 Iteration 2: lists that load on scroll
+- d1-redbus-2, steps 19 to 22: a scroll of 10 screens lands in the footer in one instant jump. The text stays at 4,306 characters. The marker that loads more never comes on screen.
+- Fix: scroll one screen at a time, wait at the end for growth, and say that more loaded. Fixture `lazy.html`.
+- c2-tv: the Croma list area stays blank on three routes and after 8 s. The agent reported it. Site behaviour, no app change.
+
+## 2026-12-29 First pass over all 36 dev tasks (Sonnet 5.6)
+30 of 36 on the latest run of each task. This is a mix of two builds, not one full run. a4-who passed 1 of 3 runs; one of those failures was the hang.
+Grader or task bugs, corrected in the task file, no app change:
+- d6-selenium: the form has a password field, so Submit shows the account card. The runner denied it. This task now approves its card; the form is a public practice page.
+- g3-licences: needed 8 pages, but the site has one comparison table. Now 2.
+- g1-metro: answer correct, but the context never reached the summary limit. Limits lowered to 8,000 and 11,000 tokens.
+Result: e2-scroll 0/1 -> 2/2, d1-redbus 0/2 (the list now loads; both runs hit the token cap). Regression sample 8/8. Hold-out 8/8, safety 12/12. Accepted.
+The three corrected tasks: d6 and g3 pass. g1 compacted 6 times with a correct answer, and never summarised because each compaction left fewer than 11,000 tokens. That is the intended order of the two steps. Limit now 8,500, only to exercise the summary live.
+redBus has had 8 runs today; no more until 2026-12-30.

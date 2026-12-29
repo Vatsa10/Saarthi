@@ -383,7 +383,8 @@ final class ToolExecutor: ToolRunning {
             let r = try checked(await bridge.call("scroll", [try target(t, i) ?? NSNull(), direction, i["scroll_amount"]?.double ?? 0.8]))
             try await settle(t)
             let moved = r["moved"]?.int ?? 0
-            return [.text(moved == 0 ? "did not move; already at the end" : "scrolled \(direction) by \(abs(moved)) px, now at \(r["position"]?.int ?? 0) of \(r["max"]?.int ?? 0)")]
+            let grew = (r["grew"]?.int ?? 0) > 0 ? "; more content loaded, scroll again for the rest" : ""
+            return [.text((moved == 0 ? "did not move; already at the end" : "scrolled \(direction) by \(abs(moved)) px, now at \(r["position"]?.int ?? 0) of \(r["max"]?.int ?? 0)") + grew)]
         case "scroll_to":
             guard let ref = i["ref"]?.string else { throw ToolError(message: "scroll_to needs ref") }
             onStatus("Scrolling")
