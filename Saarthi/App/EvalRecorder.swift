@@ -75,7 +75,7 @@ final class EvalRecorder {
     }
 
     private func shot(_ name: String) async {
-        guard let image = try? await app.tabs.selected.webView.takeSnapshot(configuration: nil), image.size.width > 0 else { return }
+        guard let image = try? await PageBridge(webView: app.tabs.selected.webView).image(), image.size.width > 0 else { return }
         let size = CGSize(width: 390, height: 390 * image.size.height / image.size.width)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

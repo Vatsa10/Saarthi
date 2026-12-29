@@ -282,6 +282,35 @@
     return line;
   }
 
+  // Sites open sheets inside a container that is marked aria-hidden, or that has no size and clips. What is drawn on top
+  // of the screen wins over such marks. `layers` are the parts to show; `shownAnyway` are marked elements inside them.
+  let layers = new Set(), shownAnyway = new Set();
+  const marked = el => {
+    if (el.getAttribute('aria-hidden') === 'true') return true;
+    const r = el.getBoundingClientRect();
+    return (r.width < 1 || r.height < 1) && styleOf(el).overflow !== 'visible';
+  };
+  function findLayers() {
+    layers = new Set(); shownAnyway = new Set();
+    const hits = new Set();
+    for (let i = 1; i < 6; i++) for (let j = 1; j < 10; j++) hits.add(hitAt(innerWidth * i / 6, innerHeight * j / 10));
+    for (const hit of hits) {
+      if (!hit || hit.id === OVERLAY_ID) continue;
+      const chain = [];
+      for (let n = hit; n; n = parentOf(n)) chain.push(n);
+      const outer = chain.findLastIndex(marked);
+      if (outer < 0) continue;
+      // Only the floating part, not the page behind it. Without one, the whole marked element if it can be operated.
+      let at = chain.slice(0, outer + 1).findLastIndex(n => styleOf(n).position === 'fixed');
+      if (at < 0) {
+        if (!chain[outer].querySelector('a[href], button, input, select, textarea, [role=button], [tabindex]')) continue;
+        at = outer;
+      }
+      layers.add(chain[at]);
+      for (const n of chain.slice(0, at + 1)) if (marked(n)) shownAnyway.add(n);
+    }
+  }
+
   // Returns [{ line, kids }]; an element with no role of its own hands back its children.
   function build(node, all, inControl) {
     const out = [];
@@ -300,10 +329,10 @@
     const tag = tagOf(el);
     if (el.id === OVERLAY_ID || /^(script|style|noscript|template|head|option|optgroup)$/.test(tag)) return [];
     const s = styleOf(el);
-    if (s.display === 'none' || parseFloat(s.opacity) === 0 || el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('inert')) return [];
+    if (s.display === 'none' || parseFloat(s.opacity) === 0 || el.hasAttribute('inert')) return [];
+    if (marked(el) && !shownAnyway.has(el)) return [...layers].filter(l => l !== el && contains(el, l)).flatMap(l => element(l, all, inControl));
     const r = el.getBoundingClientRect();
     const empty = r.width < 1 || r.height < 1;
-    if (empty && s.overflow !== 'visible') return [];
     const role = roleOf(el);
     const interactive = isInteractive(el);
     const shown = !empty && s.visibility !== 'hidden';
@@ -344,6 +373,7 @@
   function readPage(opts) {
     const { filter = 'interactive', depth = 15, refId = null, maxChars = 20000 } = opts || {};
     let nodes;
+    findLayers();
     if (refId) {
       const el = byRef(refId);
       if (!el) return STALE;
@@ -361,8 +391,11 @@
       }
     })(nodes, 1);
     if (cut) lines.push('(' + cut + ' deeper subtrees not shown; raise depth or pass a ref_id)');
-    const tree = lines.join('\n');
-    if (tree.length > maxChars) return { ok: false, error: 'tree is ' + tree.length + ' characters; pass a smaller depth, a ref_id, or use find' };
+    let tree = lines.join('\n');
+    if (tree.length > maxChars) {
+      const total = tree.length;
+      tree = tree.slice(0, tree.lastIndexOf('\n', maxChars)) + '\n(cut at ' + maxChars + ' of ' + total + ' characters; for the rest use find, a ref_id, or a larger max_chars)';
+    }
     return { ok: true, tree };
   }
 
@@ -685,7 +718,9 @@
     if (!body) return { ok: true, title: document.title, url: location.href, text: '' };
     const squash = s => (s || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
     let text = squash((document.querySelector('main, [role=main]') || document.querySelector('article') || {}).innerText);
-    if (text.length < 40) text = squash(body.innerText);
+    // The marked part can be a banner or one card of a list while the content is elsewhere.
+    const whole = squash(body.innerText);
+    if (text.length < 40 || text.length < whole.length / 4) text = whole;
     const total = text.length;
     if (total > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + total + ' characters)';
     return { ok: true, title: document.title, url: location.href, text };

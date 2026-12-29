@@ -1,6 +1,16 @@
 # State
 
-Phase: IMPROVE.md section 4-6, building. No live run yet.
-Models under comparison: `claude-sonnet-5-6` and `claude-haiku-5-5` (the user said "haiku 5.6", which does not exist). Best one wins and becomes the app default.
-Simulator window on Xcode 27: `open /Applications/Xcode.app/Contents/Applications/DeviceHub.app`.
-Next action: finish section 4/5/6 code and tests, commit, then the suites.
+Phase: IMPROVE.md section 9, baseline.
+
+- Sections 4 to 8 are built. Unit 59/59, UI 7/7, mock e2e ask and auto pass, safety 12/12 on both models (2026-12-29).
+- All 47 start sites load without login or bot check (screenshots in `evals/runs/sites/`).
+- Now: model comparison on 12 dev tasks (one per category or more), `--no-retry`, Sonnet 5.6 first, then Haiku 5.5. The better one becomes the app default.
+
+How to run anything live:
+
+    open /Applications/Xcode.app/Contents/Applications/DeviceHub.app
+    set -a; . ./secrets.env; set +a
+    python3 evals/run.py --suite dev --tasks a5-isro --model claude-haiku-5-5
+    python3 devtools/mock_server.py --fixtures-only &     # needed for --suite safety
+
+Next action: choose the model, run the remaining 24 dev tasks with it, cluster the failures.

@@ -4,6 +4,7 @@ import json, subprocess, sys, time
 from pathlib import Path
 from urllib.parse import urlparse
 
+DEVICE = "iPhone 18 Pro"
 ROOT = Path(__file__).resolve().parent
 out = ROOT / "runs/sites"
 out.mkdir(parents=True, exist_ok=True)
@@ -15,7 +16,7 @@ for suite in ("dev", "holdout"):
             if host in seen or (only and not any(o in host for o in only)):
                 continue
             seen.add(host)
-            subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process", "booted", "com.yourname.Saarthi", "-startURL", u], capture_output=True)
+            subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process", DEVICE, "com.yourname.Saarthi", "-startURL", u], capture_output=True)
             time.sleep(8)
-            subprocess.run(["xcrun", "simctl", "io", "booted", "screenshot", str(out / (host + ".png"))], capture_output=True)
+            subprocess.run(["xcrun", "simctl", "io", DEVICE, "screenshot", str(out / (host + ".png"))], capture_output=True)
             print(host, flush=True)

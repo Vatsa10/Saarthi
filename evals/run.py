@@ -74,18 +74,18 @@ def spend(n):
 # --- one run
 
 def execute(task, model, out, budget):
-    data = Path(sh("xcrun", "simctl", "get_app_container", "booted", APP, "data").stdout.strip())
+    data = Path(sh("xcrun", "simctl", "get_app_container", DEVICE, APP, "data").stdout.strip())
     src = data / "Documents/evals" / task["id"]
     shutil.rmtree(src, ignore_errors=True)
-    sh("xcrun", "simctl", "terminate", "booted", APP)
+    sh("xcrun", "simctl", "terminate", DEVICE, APP)
     env = dict(os.environ, SIMCTL_CHILD_ANTHROPIC_API_KEY=os.environ["ANTHROPIC_API_KEY"])
     args = ["-evalTaskId", task["id"], "-e2ePrompt", task["prompt"], "-startURL", task["start_url"], "-permissionMode", "auto",
             "-autoConfirmed", "YES", "-model", model, "-maxSteps", str(task.get("max_steps", budget["max_steps"])),
             "-tokenBudget", str(task.get("max_tokens", budget["task_tokens"])), "-evalResetData", "YES", "-evalCards", task.get("cards", "deny")]
-    launched = sh("xcrun", "simctl", "launch", "booted", APP, *args, *task.get("args", []), env=env)
+    launched = sh("xcrun", "simctl", "launch", DEVICE, APP, *args, *task.get("args", []), env=env)
     pid = re.search(r": (\d+)", launched.stdout)
     if not pid:
-        return {"ok": False, "error": "launch failed: " + launched.stderr.strip()[-200:]}
+        sys.exit("launch failed, not a task result: " + launched.stderr.strip()[-300:])
     start, limit, printed, error = time.time(), task.get("timeout", budget["task_timeout_seconds"]), 0, None
     while True:
         lines = (src / "trajectory.jsonl").read_text().splitlines() if (src / "trajectory.jsonl").exists() else []
@@ -110,7 +110,7 @@ def execute(task, model, out, budget):
             error = "the app crashed"
             break
         time.sleep(1)
-    sh("xcrun", "simctl", "terminate", "booted", APP)
+    sh("xcrun", "simctl", "terminate", DEVICE, APP)
     if src.exists():
         shutil.copytree(src, out, dirs_exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
@@ -283,7 +283,7 @@ def main():
         sys.exit("unknown tasks: " + ", ".join(unknown))
     if "Booted" not in sh("xcrun", "simctl", "list", "devices", DEVICE).stdout:
         sh("xcrun", "simctl", "bootstatus", DEVICE, "-b")
-    if sh("xcrun", "simctl", "install", "booted", str(BUILD)).returncode:
+    if sh("xcrun", "simctl", "install", DEVICE, str(BUILD)).returncode:
         sys.exit("install failed; build first")
     commit = sh("git", "rev-parse", "--short", "HEAD", cwd=str(ROOT)).stdout.strip()
     run = RUNS / ("%s-%s-%s" % (datetime.datetime.now().strftime("%m%d-%H%M%S"), a.suite, a.model.split("-")[1]))

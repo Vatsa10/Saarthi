@@ -69,7 +69,7 @@ final class PageTests: XCTestCase {
         let all = try await tree("all")
         XCTAssertFalse(all.contains("hunter2"))
         let small = try await bridge.call("readPage", [["maxChars": 50]])
-        XCTAssertTrue(small["error"]?.string?.contains("smaller depth") == true)
+        XCTAssertTrue(small["tree"]?.string?.contains("(cut at ") == true)
     }
 
     func testLinksAndStaticText() async throws {
@@ -341,5 +341,32 @@ final class PageTests: XCTestCase {
         do { _ = try await t.value; XCTFail("should be cancelled") } catch {}
         XCTAssertNil(tabs.takeHeld())
         XCTAssertEqual(tabs.selected.webView.url?.path(), "/backstop.html")
+    }
+
+    func testSheetInsideAHiddenContainerIsRead() async throws {
+        try await open("hidden-sheet")
+        var t = try await tree()
+        XCTAssertTrue(t.contains("Earliest First") && t.contains("Apply sort"), t)
+        XCTAssertFalse(t.contains("Closed menu item"), t)
+        XCTAssertFalse(t.contains("Trip behind the sheet"), t)
+        _ = try await click("Apply sort")
+        t = try await bridge.call("pageText", [1000]).text
+        XCTAssertTrue(t.contains("APPLIED"), t)
+
+        _ = try await tabs.selected.webView.evaluateJavaScript("document.getElementById('app').removeAttribute('aria-hidden'); document.getElementById('slot').innerHTML = ''; openInClippedBox()")
+        t = try await tree()
+        XCTAssertTrue(t.contains("Apply sort"), t)
+        XCTAssertFalse(t.contains("Closed menu item"), t)
+    }
+
+    func testPageTextIsNotTakenFromABanner() async throws {
+        try await open("banner")
+        let t = try await bridge.call("pageText", [5000]).text
+        XCTAssertTrue(t.contains("Night Rider") && t.contains("23:40"), t)
+    }
+
+    func testSnapshotOfAPageThatNeverPaintsEnds() async throws {
+        let web = WKWebView(frame: .zero)
+        do { _ = try await PageBridge(webView: web).image() } catch is PageBridge.Failure {} catch { XCTAssertFalse(error is CancellationError) }
     }
 }

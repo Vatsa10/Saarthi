@@ -40,3 +40,4 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Simulator window.** Xcode 27 ships `DeviceHub.app` in place of `Simulator.app`.
 - **Judge evidence.** The judge also gets the page text the agent read, cut to 45,000 characters. The final page alone cannot support an answer built from many pages.
 - **Judge model.** The judge is Sonnet 5.6, which is also one of the compared models. Deterministic checks come first and disputed verdicts go to `evals/overrides.json`.
+- **Default model: Sonnet 5.6.** On the same 12 real-site tasks it passed 10 and Haiku 5.5 passed 8 (2026-12-29). Haiku cost $0.06 against $0.71, but two of its four failures were answers with claims the pages did not support. The sample is small. Haiku stays selectable in Settings.

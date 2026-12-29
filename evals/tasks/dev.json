@@ -178,20 +178,20 @@
   "max_steps": 40
  },
  {
-  "id": "b3-openlibrary",
+  "id": "b3-recipes",
   "category": "B",
-  "prompt": "On Open Library, search for books by R. K. Narayan and tell me which one was published first, with the year.",
-  "start_url": "https://openlibrary.org/",
+  "prompt": "On BBC Good Food, find paneer recipes and give me 3 rated 4 stars or more, with rating and cooking time.",
+  "start_url": "https://www.bbcgoodfood.com/",
   "sites": [
-   "openlibrary.org"
+   "bbcgoodfood.com"
   ],
   "key_points": [
-   "Names a book by R. K. Narayan with its first publish year",
-   "It is the earliest among the listed results (Swami and Friends, 1935, unless the site shows an earlier one)"
+   "Three paneer recipes from BBC Good Food",
+   "Each rated 4 or more, with rating and time as shown"
   ],
   "checks": {
    "min_pages": {
-    "openlibrary.org": 2
+    "bbcgoodfood.com": 2
    },
    "answer": []
   },
@@ -617,7 +617,7 @@
   "prompt": "On ESPNcricinfo, get the current ICC men's ODI team rankings: top 8 teams with rating and points.",
   "start_url": "https://www.espncricinfo.com/",
   "sites": [
-   "espncricinfo.com"
+   "cricinfo.com"
   ],
   "key_points": [
    "Eight teams in ranking order",
@@ -625,7 +625,7 @@
   ],
   "checks": {
    "min_pages": {
-    "espncricinfo.com": 2
+    "cricinfo.com": 2
    },
    "answer": [
     "India"
@@ -683,9 +683,9 @@
   "timeout": 900,
   "args": [
    "-compactAt",
-   "25000",
+   "12000",
    "-summariseAt",
-   "45000"
+   "20000"
   ]
  },
  {

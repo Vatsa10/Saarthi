@@ -19,7 +19,7 @@ enum ToolCatalog {
                  ["filter": ["type": "string", "enum": ["interactive", "all"], "description": "interactive (default) lists controls, landmarks and headings; all adds static text."],
                   "depth": ["type": "integer", "description": "Maximum tree depth, default 15."],
                   "ref_id": string("Read only the subtree of this ref."),
-                  "max_chars": ["type": "integer", "description": "Fail when the tree is larger than this, default 20000."]]),
+                  "max_chars": ["type": "integer", "description": "The tree is cut at this size, default 20000."]]),
             tool("find", "Find elements by description, for example \"search field\" or \"add to cart button for the blue shirt\". Returns up to 20 refs, best match first.",
                  ["query": string("What to look for.")], required: ["query"]),
             tool("form_input", "Set the value of a form control by ref: text field, select, checkbox or radio. Replaces the current value.",

@@ -275,4 +275,14 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertNil(loop.lastError)
         assertValid()
     }
+
+    func testWarnsOnceBeforeTheBudgetEnds() async {
+        budget = 1000
+        make(.auto, [toolStep(1, tokens: 300), toolStep(2, tokens: 600), toolStep(3, tokens: 20), end])
+        loop.send("go")
+        await loop.finished()
+        let sent = StubProtocol.requests.map { $0["messages"]!.text.components(separatedBy: "nearly used up").count - 1 }
+        XCTAssertEqual(sent, [0, 0, 1, 1])
+        assertValid()
+    }
 }

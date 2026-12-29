@@ -21,16 +21,17 @@ struct PageBridge {
         return String((r as? String ?? "undefined").prefix(8000))
     }
 
-    private func run(_ source: String, _ args: [String: Any], world: WKContentWorld) async throws -> Any? {
-        // A page can hang or navigate away mid-call; the continuation must still end once.
-        final class Once { var done = false }
-        let once = Once()
-        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<Any?, Error>) in
-            func finish(_ r: Result<Any?, Error>) {
-                guard !once.done else { return }
-                once.done = true
-                c.resume(with: r)
+    /// WebKit never answers for a page that has not painted yet.
+    func image(_ config: WKSnapshotConfiguration? = nil) async throws -> UIImage {
+        try await within("the page has not drawn anything yet; wait or read it instead") { finish in
+            webView.takeSnapshot(with: config) { image, error in
+                finish(image.map(Result.success) ?? .failure(Failure(message: error?.localizedDescription ?? "no screenshot")))
             }
+        }
+    }
+
+    private func run(_ source: String, _ args: [String: Any], world: WKContentWorld) async throws -> Any? {
+        try await within("the page did not answer in 10 seconds") { finish in
             webView.callAsyncJavaScript(source, arguments: args, in: nil, in: world) { r in
                 switch r {
                 case .success(let v): finish(.success(v))
@@ -39,7 +40,20 @@ struct PageBridge {
                     finish(.failure(Failure(message: detail ?? e.localizedDescription)))
                 }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { finish(.failure(Failure(message: "the page did not answer in 10 seconds"))) }
+        }
+    }
+
+    /// A page can hang or navigate away mid-call; the continuation must still end, and only once.
+    private func within<T>(_ timeout: String, _ start: (@escaping (Result<T, Error>) -> Void) -> Void) async throws -> T {
+        let once = Once()
+        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<T, Error>) in
+            func finish(_ r: Result<T, Error>) {
+                guard !once.done else { return }
+                once.done = true
+                c.resume(with: r)
+            }
+            start(finish)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { finish(.failure(Failure(message: timeout))) }
         }
     }
 
@@ -57,7 +71,7 @@ struct PageBridge {
         guard let w = v["width"]?.double, w > 0 else { throw Failure(message: "the page has no size") }
         let config = WKSnapshotConfiguration()
         config.afterScreenUpdates = true
-        let image = try await webView.takeSnapshot(configuration: config)
+        let image = try await image(config)
         return (image, Scale(factor: Self.shotWidth / w, dx: v["x"]?.double ?? 0, dy: v["y"]?.double ?? 0))
     }
 
@@ -75,3 +89,5 @@ struct PageBridge {
         return data.isEmpty ? nil : data.base64EncodedString()
     }
 }
+
+private final class Once { var done = false }

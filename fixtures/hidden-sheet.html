@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trips</title>
+<style>body{font:17px -apple-system;margin:0}.sheet{position:fixed;left:0;right:0;bottom:0;height:60%;background:#fff;border-top:1px solid #999;padding:16px}
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.4)}label{display:block;margin:12px 0}.clip{height:0;overflow:hidden}.off{position:absolute;left:-900px}</style></head>
+<body>
+<div id="app"><h1>Trips</h1><a href="#t1">Trip behind the sheet</a> <a href="#x"><span aria-hidden="true">icon</span> More</a>
+<nav class="off" aria-hidden="true"><a href="#menu">Closed menu item</a></nav>
+<div id="slot"></div></div>
+<div class="clip"><div id="slot2"></div></div>
+<p id="out" role="status"></p>
+<script>
+const html = '<div class="dim"></div><div class="sheet"><h2>Sort by</h2><label><input type="radio" name="s"> Departure: Earliest First</label><button onclick="document.getElementById(\'out\').textContent=\'APPLIED\'">Apply sort</button></div>';
+function openInHiddenRoot() { document.getElementById('app').setAttribute('aria-hidden', 'true'); document.getElementById('slot').innerHTML = html; }
+function openInClippedBox() { document.getElementById('slot2').innerHTML = html; }
+if (location.hash === '#clip') openInClippedBox(); else openInHiddenRoot();
+</script></body></html>

@@ -220,7 +220,7 @@ final class AgentLoop {
 
     /// Returns how the run ended.
     private func loop() async throws -> TaskRun.Status {
-        var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false, guardUsed = false
+        var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false, guardUsed = false, warned = false
         var budgetEnd = config.tokenBudget()
         var repeats = LoopGuard()
 
@@ -252,6 +252,11 @@ final class AgentLoop {
                     chat.conversation.closePending(done: done, reason: error is CancellationError ? "Stopped by the user." : "The tool failed.")
                     throw error
                 }
+                // Told while there is still room to answer; otherwise the work so far is lost at the limit.
+                if !warned, budgetEnd > 0 && taskTokens >= budgetEnd - config.tokenBudget() / 5 || config.maxSteps.map({ steps >= $0 - 4 }) == true, !done.isEmpty {
+                    warned = true
+                    done[done.count - 1].content.append(.text("<system-reminder>The budget for this task is nearly used up: only a few more steps are possible. Give the final answer now from what you have, or after one or two last steps, and say what is missing.</system-reminder>"))
+                }
                 chat.conversation.appendToolResults(done)
                 checkpoint()
                 continue
@@ -275,6 +280,7 @@ final class AgentLoop {
                     return .stopped
                 }
                 budgetEnd = taskTokens + max(config.tokenBudget(), 1)
+                warned = false
             }
 
             if let max = config.maxSteps, steps >= max {
