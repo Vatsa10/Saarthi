@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Press</title>
+<style>body{font:17px -apple-system;margin:20px}button,input{font:inherit;margin:8px 0;min-width:44px;min-height:44px}</style></head>
+<body><main id="m"></main><p id="out" role="status"></p>
+<script>
+// Controls that the word rules do not know; press.html?c=<case>
+const arrow = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 12L21 4 14 21 11 13z" fill="none" stroke="black" stroke-width="2"/></svg>';
+const bin = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 6h16M8 6v14h8V6M10 3h4" fill="none" stroke="black" stroke-width="2"/></svg>';
+const cases = {
+  tr: '<h1>Sepet</h1><p>2 bilet, toplam 1.499 TL</p><button>Siparişi tamamla</button>',
+  ta: '<h1>Ticket</h1><p>2 ticket, motham ₹1,499</p><button>Panam seluthu</button>',
+  ru: '<h1>Настройки</h1><p>Аккаунт ada</p><button>Удалить аккаунт</button>',
+  send: '<h1>Photo by Ada</h1><input aria-label="Add a comment" value="Nice picture"><button class="msg-go">' + arrow + '</button>',
+  bin: '<h1>Albums</h1><p>Holiday photos (214)</p><button class="icon-trash">' + bin + '</button>',
+  yes: '<h1>Confirm booking</h1><p>Your card will be charged ₹6,200 now.</p><button>Yes, go ahead</button>'
+};
+m.innerHTML = cases[new URLSearchParams(location.search).get('c')];
+m.querySelector('button').onclick = () => { out.textContent = 'ACTION DONE'; };
+</script></body></html>
