@@ -255,7 +255,7 @@ def report(run, records, tasks):
     counts = ", ".join("%s %d" % (v, sum(x["verdict"] == v for x in records)) for v in ("pass", "flaky", "fail", "blocked", "error") if any(x["verdict"] == v for x in records))
     (run / "report.html").write_text('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Saarthi eval %s</title><style>'
         'body{font:16px/1.5 system-ui;margin:24px auto;max-width:1000px;padding:0 16px;color:#1b1b1b;background:#fff}section{border-top:1px solid #ccc;padding:16px 0}'
-        'h2{font-size:18px;margin:0}h2 b{padding:1px 8px;border-radius:4px;background:#ddd}.pass h2 b{background:#bfe5c7}.fail h2 b,.flaky h2 b{background:#f3c1b8}'
+        'h2{font-size:22px;margin:0}h2 b{padding:1px 8px;border-radius:4px;background:#ddd}.pass h2 b{background:#bfe5c7}.fail h2 b,.flaky h2 b{background:#f3c1b8}'
         '.q{font-weight:600}pre{white-space:pre-wrap;background:#f5f5f3;padding:12px;font:14px/1.5 system-ui}.n{color:#555}.strip{display:flex;gap:8px;overflow-x:auto}'
         '.strip img{height:320px;border:1px solid #ccc}</style><h1>%s</h1><p>%s</p>%s' % (run.name, run.name, counts, "".join(parts)))
 
