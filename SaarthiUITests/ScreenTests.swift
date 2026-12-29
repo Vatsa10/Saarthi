@@ -138,6 +138,36 @@ final class ScreenTests: XCTestCase {
         XCTAssertFalse(app.webViews.staticTexts["PAYMENT DONE"].exists)
     }
 
+    /// The number goes in after the card; the user types the code on the page, and the task goes on without another tap.
+    func testNumberCardAndCode() throws {
+        try launch([], mode: "auto", ["-autoConfirmed", "YES"])
+        api.set([("navigate", ["url": api.base + "/signin.html"], ""), ("read_page", [:], ""),
+                 ("fill_phone", ["ref": "ref_1"], ""), ("computer", ["action": "left_click", "ref": "ref_3"], ""), ("read_page", [:], ""),
+                 ("wait_for_code", ["ref": "ref_4"], ""), ("get_page_text", [:], ""), (nil, [:], "Signed in.")])
+        send("Sign in with my number")
+        wait(text("Give your number to"), 20)
+        let field = app.textFields["Mobile number"].firstMatch
+        wait(field)
+        field.tap()
+        if let old = field.value as? String, old.allSatisfy(\.isNumber) { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        field.typeText("9876543210")
+        shot("phone-card")
+        app.buttons["Fill in"].tap()
+        // Pressing the button that sends the code may ask first.
+        if app.buttons["Approve"].waitForExistence(timeout: 4) { app.buttons["Approve"].tap() }
+        wait(text("Enter the code from"), 20)
+        shot("code-card")
+        let digits = app.webViews.textFields.matching(NSPredicate(format: "label == 'Digit'"))
+        wait(digits.firstMatch)
+        for i in 0..<4 {
+            digits.element(boundBy: i).tap()
+            if i == 0 { wait(app.keyboards.firstMatch); shot("code-card-keyboard") }
+            digits.element(boundBy: i).typeText(String(i + 1))
+        }
+        wait(text("Signed in."), 20)
+        shot("code-entered")
+    }
+
     func testTokenBudgetPauses() throws {
         try launch([("tabs_context", [:], ""), ("tabs_context", ["x": 1], "")], mode: "auto", ["-tokenBudget", "50"])
         send("Go")

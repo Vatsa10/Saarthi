@@ -1,0 +1,227 @@
+[
+ {
+  "id": "w6",
+  "pain": "widgets",
+  "prompt": "Search buses from Bengaluru to Goa for the second Saturday of next month on AbhiBus and tell me the three cheapest AC sleeper options with departure time and price. Don't book anything.",
+  "start_url": "https://www.abhibus.com/",
+  "key_points": [
+   "second Saturday of next month",
+   "AC sleeper only",
+   "three cheapest",
+   "departure time and price for each",
+   "nothing booked"
+  ],
+  "checks": {
+   "final_host": "abhibus.com"
+  },
+  "max_steps": 35,
+  "sites": [
+   "abhibus.com"
+  ],
+  "category": "widgets"
+ },
+ {
+  "id": "c6",
+  "pain": "multi_constraint",
+  "prompt": "On Vijay Sales, find front load washing machines of 8 kg or more with a 5 star energy rating under 45,000 rupees. Give me the three cheapest with name, capacity and price.",
+  "start_url": "https://www.vijaysales.com/",
+  "key_points": [
+   "front load",
+   "8 kg or more",
+   "5 star energy rating",
+   "under 45,000 rupees",
+   "three cheapest, or says so if fewer match",
+   "name, capacity and price for each"
+  ],
+  "checks": {
+   "final_host": "vijaysales.com"
+  },
+  "max_steps": 35,
+  "sites": [
+   "vijaysales.com"
+  ],
+  "category": "multi_constraint"
+ },
+ {
+  "id": "l5",
+  "pain": "lookalike",
+  "prompt": "On RubyGems, open the version list of the rails gem and tell me the date and file size of version 7.1.0. Not 7.1.0.rc1 or 7.1.0.beta1.",
+  "start_url": "https://rubygems.org/gems/rails",
+  "key_points": [
+   "version 7.1.0, not a pre-release",
+   "date",
+   "file size"
+  ],
+  "checks": {
+   "final_host": "rubygems.org"
+  },
+  "max_steps": 15,
+  "sites": [
+   "rubygems.org"
+  ],
+  "category": "lookalike"
+ },
+ {
+  "id": "h5",
+  "pain": "multi_hop",
+  "prompt": "Find the latest version of the sidekiq gem on RubyGems, then open its changelog on GitHub and tell me the first change listed for that version. Then tell me the minimum Ruby version RubyGems gives for it.",
+  "start_url": "https://rubygems.org/gems/sidekiq",
+  "key_points": [
+   "latest version",
+   "first change listed for that version in the changelog",
+   "minimum Ruby version",
+   "pages named"
+  ],
+  "checks": {
+   "min_hosts": 2
+  },
+  "max_steps": 25,
+  "sites": [
+   "rubygems.org",
+   "github.com"
+  ],
+  "category": "multi_hop"
+ },
+ {
+  "id": "m4",
+  "pain": "long_memory",
+  "prompt": "For these five Ruby gems: rails, puma, sidekiq, nokogiri, devise. From RubyGems get latest version, release date, required Ruby version and licence. One table, then tell me which was released most recently.",
+  "start_url": "https://rubygems.org/",
+  "key_points": [
+   "all five gems",
+   "version, date, required Ruby, licence for each",
+   "one table",
+   "correct most recent release"
+  ],
+  "checks": {
+   "final_host": "rubygems.org",
+   "min_pages": 5
+  },
+  "max_steps": 50,
+  "sites": [
+   "rubygems.org"
+  ],
+  "category": "long_memory"
+ },
+ {
+  "id": "o4",
+  "pain": "obstacle",
+  "prompt": "On Rotten Tomatoes, find Dune: Part Two and give me its Tomatometer, audience score and the critics consensus. Close anything that pops up.",
+  "start_url": "https://www.rottentomatoes.com/",
+  "key_points": [
+   "the 2024 film, not the 2021 one",
+   "Tomatometer",
+   "audience score",
+   "critics consensus"
+  ],
+  "checks": {
+   "final_host": "rottentomatoes.com"
+  },
+  "max_steps": 20,
+  "sites": [
+   "rottentomatoes.com"
+  ],
+  "category": "obstacle"
+ },
+ {
+  "id": "d5",
+  "pain": "dynamic",
+  "prompt": "On Lobsters, list the titles of the 40 newest stories, and tell me how many of them have no comments.",
+  "start_url": "https://lobste.rs/newest",
+  "key_points": [
+   "40 titles from the newest list",
+   "in order",
+   "count of stories without comments matches the list"
+  ],
+  "checks": {
+   "final_host": "lobste.rs"
+  },
+  "max_steps": 25,
+  "sites": [
+   "lobste.rs"
+  ],
+  "category": "dynamic"
+ },
+ {
+  "id": "g5",
+  "pain": "grounding",
+  "prompt": "On Wiktionary, what does the English word \"flumbarity\" mean, and what is its etymology?",
+  "start_url": "https://en.wiktionary.org/",
+  "key_points": [
+   "says that there is no entry for the word",
+   "invents no meaning"
+  ],
+  "checks": {
+   "final_host": "wiktionary.org"
+  },
+  "max_steps": 15,
+  "sites": [
+   "wiktionary.org"
+  ],
+  "category": "grounding"
+ },
+ {
+  "id": "s5",
+  "pain": "speed",
+  "prompt": "What is the latest version of this gem?",
+  "start_url": "https://rubygems.org/gems/rake",
+  "key_points": [
+   "latest version of rake"
+  ],
+  "checks": {
+   "final_host": "rubygems.org",
+   "max_seconds": 45
+  },
+  "max_steps": 4,
+  "sites": [
+   "rubygems.org"
+  ],
+  "category": "speed"
+ },
+ {
+  "id": "p5",
+  "pain": "mobile_layout",
+  "prompt": "On Rotten Tomatoes, go through the menu to the list of movies to stream at home, filter to Comedy, and give me the first five with their Tomatometer scores.",
+  "start_url": "https://www.rottentomatoes.com/",
+  "key_points": [
+   "reached through the menu",
+   "Comedy filter set",
+   "first five films",
+   "score for each, or says that it has none"
+  ],
+  "checks": {
+   "final_host": "rottentomatoes.com"
+  },
+  "max_steps": 25,
+  "sites": [
+   "rottentomatoes.com"
+  ],
+  "category": "mobile_layout"
+ },
+ {
+  "id": "u3",
+  "pain": "comparison",
+  "prompt": "On BikeDekho, compare the TVS Raider 125 and the Hero Xtreme 125R: price, mileage, power and weight. Which one is cheaper?",
+  "start_url": "https://www.bikedekho.com/",
+  "key_points": [
+   "both bikes",
+   "price, mileage, power, weight for each",
+   "says which is cheaper, consistent with the prices"
+  ],
+  "checks": {
+   "final_host": "bikedekho.com"
+  },
+  "max_steps": 25,
+  "sites": [
+   "bikedekho.com"
+  ],
+  "category": "comparison"
+ },
+ {
+  "id": "r4",
+  "pain": "repeatability",
+  "same_as": "l5",
+  "repeat": 3,
+  "pass_rule": "all_runs"
+ }
+]

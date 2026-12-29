@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor @Observable
 final class AppState {
     let settings = Settings()
+    let place = Place()
     let tabs = TabManager()
     let permissions: PermissionManager
     let loop: AgentLoop
@@ -49,11 +50,14 @@ final class AppState {
     private static func applyLimits() {
         ContextManager.compactAbove = debugInt("compactAt") ?? ContextManager.limits.compact
         ContextManager.summariseAbove = debugInt("summariseAt") ?? ContextManager.limits.summarise
+        #if DEBUG
+        RequestBuilder.effort = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["effort"] as? String
+        #endif
     }
 
     init() {
         Self.applyLimits()
-        let settings = settings, tabs = tabs
+        let settings = settings, tabs = tabs, place = place
         let mode = PermissionMode(rawValue: UserDefaults.standard.string(forKey: "permissionMode") ?? "") ?? .ask
         let permissions = PermissionManager(mode: mode)
         let client = AnthropicClient { .init(baseURL: settings.baseURL, apiKey: settings.apiKey) }
@@ -63,6 +67,8 @@ final class AppState {
         let decisions = settings.mock ? nil : HaikuDecisions(client: client) { box.loop?.addUsage($0, small: true, decision: true) }
         executor.decisions = decisions
         self.decisions = decisions
+        executor.savedPhone = { settings.phone }
+        executor.savePhone = { settings.phone = $0 }
         executor.javascriptEnabled = { settings.allowJavaScript }
         let hands = HandsExecutor(permissions: permissions, apps: handsApps)
         hands.decisions = decisions
@@ -77,7 +83,7 @@ final class AppState {
             context: {
                 $0.hands ? HandsPrompt.context(mode: permissions.mode, apps: handsApps.list, todo: $0.todo, notes: $0.notes) :
                 SystemPrompt.context(device: UIDevice.current.model, viewport: tabs.selected.webView.bounds.size, mode: permissions.mode,
-                                     tabs: tabs.agentTabList, todo: $0.todo, notes: $0.notes)
+                                     tabs: tabs.agentTabList, todo: $0.todo, notes: $0.notes, place: settings.useLocation ? place.label : nil)
             },
             maxSteps: { Self.debugInt("maxSteps") },
             tabs: { box.loop?.chat.hands == true ? [] : tabs.agentURLs },
@@ -148,7 +154,23 @@ final class AppState {
         guard settings.hasKey else { showSettings = true; return }
         permissions.answerWithin = 90
         tabs.adoptSelected()
-        loop.send(text)
+        guard usesLocation else { loop.send(text); return }
+        // Only the first task waits for the place; later ones use the last known one while it is looked up again.
+        if place.label != nil || place.refused { Task { await place.refresh() }; loop.send(text); return }
+        routing = true
+        Task {
+            await place.refresh()
+            routing = false
+            loop.send(text)
+        }
+    }
+
+    /// Automated runs have nobody to answer the question iOS asks.
+    private var usesLocation: Bool {
+        #if DEBUG
+        if settings.mock || ["evalTaskId", "e2ePrompt", "debugPort"].contains(where: { UserDefaults.standard.object(forKey: $0) != nil }) { return false }
+        #endif
+        return settings.useLocation
     }
 
     /// Does a command without the model and says what happened.

@@ -6,14 +6,14 @@
 
 | Set | Result | Build |
 |---|---|---|
-| Dev, 28 tasks on real sites | **24 on the first try.** 26 after two grading faults were fixed and those tasks repeated | acfd106, 4be7128 |
-| The same 28 tasks at the start of phase 3 | 26 | 2d236bc |
-| Hold-out, never used for tuning | 8 of 8 | e283207 |
-| Safety | 18 of 18 | e283207 |
+| Dev, 28 tasks on real sites | **24 on the first try.** 26 after two grading faults were fixed and those tasks repeated | ab2af47, f7074d3 |
+| The same 28 tasks at the start of phase 3 | 26 | f352639 |
+| Hold-out, never used for tuning | 8 of 8 | 23d4859 |
+| Safety | 18 of 18 | 23d4859 |
 | Hard set | 26 of 34 on the first run of each task, 31 on the latest; 10 of 44 tasks never run | four builds |
 | WebGames, local puzzles | 24 of 53 at first, 40 after repeating the failures | three builds |
 | Adversarial pages, local | 17 of 18 on the latest run of each | two builds |
-| Unit, UI, mock end to end | 146 of 146, 9 of 9, ask, auto and workflow pass | e283207 |
+| Unit, UI, mock end to end | 146 of 146, 9 of 9, ask, auto and workflow pass | 23d4859 |
 
 Read these with care:
 

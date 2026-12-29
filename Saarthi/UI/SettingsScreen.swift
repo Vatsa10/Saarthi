@@ -52,6 +52,22 @@ struct SettingsScreen: View {
                 }
 
                 Section {
+                    Toggle("Use my location", isOn: Binding(get: { settings.useLocation }, set: { on in
+                        settings.useLocation = on
+                        if on { Task { await app.place.refresh() } } else { app.place.forget() }
+                    }))
+                    if settings.useLocation, app.place.refused {
+                        Text("Location is off for Saarthi in the Settings app.").foregroundStyle(.secondary)
+                    } else if settings.useLocation, let p = app.place.label { Text(p).foregroundStyle(.secondary) }
+                    LabeledContent("Mobile number") {
+                        TextField("Not saved", text: Binding(get: { settings.phone }, set: { settings.phone = $0.filter { $0.isASCII && $0.isNumber } }))
+                            .keyboardType(.phonePad).textContentType(.telephoneNumber).multilineTextAlignment(.trailing)
+                    }
+                } header: { Text("About you") } footer: {
+                    Text("Your area, such as the neighbourhood and postal code, goes to the model with each task; your exact position does not. Your number, without country code, stays in the Keychain. Saarthi asks before it gives the number to a site.")
+                }
+
+                Section {
                     NavigationLink("Hands") { HandsScreen() }
                 } footer: { Text("Lets Saarthi work in the real Safari and Chrome of this iPhone. Needs a Mac to set up.") }
 

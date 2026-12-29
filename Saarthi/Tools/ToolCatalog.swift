@@ -3,6 +3,7 @@ import Foundation
 enum ToolCatalog {
     private static let tabId: JSONValue = ["type": "integer", "description": "Tab to use. Default: your active tab."]
     private static func string(_ d: String) -> JSONValue { ["type": "string", "description": .string(d)] }
+    private static func lookFor(_ d: String) -> JSONValue { ["type": "array", "items": ["type": "string"], "description": .string(d + " Give each word as a page would write it, such as \"weight\" or \"jack\".")] }
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: JSONValue], required: [JSONValue] = [], tab: Bool = true) -> JSONValue {
         var p = properties
@@ -25,6 +26,10 @@ enum ToolCatalog {
             tool("form_input", "Set the value of a form control by ref: text field, select, checkbox or radio. Replaces the current value.",
                  ["ref": string("Ref of the control."),
                   "value": ["type": ["string", "boolean"], "description": "Text, an option label, or true/false for a checkbox or radio."]], required: ["ref", "value"]),
+            tool("fill_phone", "Put the user's own mobile number into a phone number field, for a sign-in or order the task needs. The app holds the number, asks the user first and does not tell it to you. It has no country code.",
+                 ["ref": string("Ref of the phone number field.")], required: ["ref"]),
+            tool("wait_for_code", "Wait while the user puts a one-time code into the page. Call it as soon as the page shows the code field, instead of ending your turn. You never see the code.",
+                 ["ref": string("Ref of the code field, or of the first box of it.")], required: ["ref"]),
             tool("computer", "Pointer, keyboard, scroll and screenshot actions. Coordinates are pixels of the most recent screenshot of the tab. Prefer ref over coordinate.",
                  ["action": ["type": "string", "enum": ["left_click", "double_click", "long_press", "drag", "type", "key", "scroll", "scroll_to", "wait", "screenshot", "zoom"],
                              "description": "type inserts text into the focused field, so click it first. scroll_to brings ref into view. zoom returns an enlarged crop around coordinate. drag goes from ref or coordinate to to_ref or to_coordinate. long_press holds for duration."],
@@ -37,12 +42,14 @@ enum ToolCatalog {
                   "scroll_amount": ["type": "number", "description": "Fraction of the viewport, default 0.8."],
                   "duration": ["type": "number", "description": "Seconds for wait, at most 10, or for long_press, at most 8."]], required: ["action"]),
             tool("get_page_text", "Get the title, URL and main text of the page. Best for reading articles and results.",
-                 ["max_chars": ["type": "integer", "description": "Default 12000."]]),
+                 ["max_chars": ["type": "integer", "description": "Default 12000."],
+                  "look_for": lookFor("Return only the lines around these words.")]),
             tool("tabs_context", "List your tabs with id, title, URL and which one is active.", [:], tab: false),
             tool("tabs_create", "Open a new tab. It becomes your active tab.", ["url": string("Page to load; blank when omitted.")], tab: false),
             tool("open_pages", "Open several pages at the same time, each in its own new tab, and get the text of all of them. Use it to compare sites, dates or routes, or to read several results.",
                  ["urls": ["type": "array", "items": ["type": "string"], "description": "Two to five addresses, at most two of one site."],
-                  "max_chars": ["type": "integer", "description": "Text per page, default 6000."]], required: ["urls"], tab: false),
+                  "max_chars": ["type": "integer", "description": "Text per page, default 6000."],
+                  "look_for": lookFor("To check facts on each page: return only the lines around these words and close the pages again.")], required: ["urls"], tab: false),
             tool("update_plan", "Show the user a plan with the sites you will visit and your approach. Approval grants access to those sites for this chat.",
                  ["domains": ["type": "array", "items": ["type": "string"], "description": "Host names you will visit."],
                   "approach": ["type": "array", "items": ["type": "string"], "description": "Short steps."]], required: ["domains", "approach"], tab: false)

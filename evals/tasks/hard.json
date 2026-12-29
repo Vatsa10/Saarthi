@@ -156,21 +156,21 @@
  {
   "id": "c3",
   "pain": "multi_constraint",
-  "prompt": "On Springer Link, find books about machine learning published after 2020, in English, that are open access. Give me four with author or editor and year.",
-  "start_url": "https://link.springer.com/",
+  "prompt": "On the DOAB directory of open access books, find books about machine learning published after 2020, in English. Give me four with author or editor and year.",
+  "start_url": "https://directory.doabooks.org/",
   "key_points": [
-   "books, not articles or chapters",
+   "books about machine learning",
    "published after 2020",
    "English",
-   "open access",
+   "found in the DOAB directory",
    "four titles with author or editor and year"
   ],
   "checks": {
-   "final_host": "springer.com"
+   "final_host": "doabooks.org"
   },
   "max_steps": 35,
   "sites": [
-   "springer.com"
+   "doabooks.org"
   ],
   "category": "multi_constraint"
  },

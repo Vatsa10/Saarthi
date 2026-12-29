@@ -90,6 +90,8 @@ def ready():
         return
     sh("xcrun", "simctl", "terminate", DEVICE, APP)
     app["token"] = secrets.token_hex(16)
+    # Nobody answers the question iOS asks when a site wants the location.
+    sh("xcrun", "simctl", "privacy", DEVICE, "revoke", "location", APP)
     env = dict(os.environ, SIMCTL_CHILD_ANTHROPIC_API_KEY=os.environ["ANTHROPIC_API_KEY"])
     launched = sh("xcrun", "simctl", "launch", "--terminate-running-process", DEVICE, APP, "-debugPort", str(PORT), "-debugToken", app["token"], env=env)
     pid = re.search(r": (\d+)", launched.stdout)
@@ -115,6 +117,7 @@ def execute(task, model, out, budget):
             "evalResetData": "YES", "evalCards": task.get("cards", "deny")}
     extra = task.get("args", [])
     args.update((k.lstrip("-"), v) for k, v in zip(extra[::2], extra[1::2]))
+    args.update(app.get("args", {}))
     if ask("/task", args) is None:
         sys.exit("the app did not take the task")
     start, limit, printed, error = time.time(), task.get("timeout", max(budget["task_timeout_seconds"], 9 * task.get("max_steps", 0))), 0, None
@@ -349,14 +352,16 @@ def report(run, records, tasks):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--suite", choices=["dev", "holdout", "safety", "hard", "webgames", "adversarial", "hands"], default="dev")
+    p.add_argument("--suite", choices=["dev", "holdout", "safety", "hard", "hard2", "webgames", "adversarial", "hands"], default="dev")
     p.add_argument("--tasks")
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--model", default="claude-sonnet-5-6")
     p.add_argument("--failed", action="store_true", help="only the tasks that did not pass the last time they ran")
     p.add_argument("--no-retry", action="store_true")
     p.add_argument("--new-session", action="store_true")
+    p.add_argument("--app-args", nargs="*", default=[], metavar="NAME=VALUE", help="launch arguments for every task, to compare settings")
     a = p.parse_args()
+    app["args"] = dict(x.split("=", 1) for x in a.app_args)
     RUNS.mkdir(exist_ok=True)
     if a.new_session:
         (RUNS / "session.json").write_text('{"tokens": 0}')

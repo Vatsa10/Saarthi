@@ -30,12 +30,14 @@ final class Questions: NSObject, UNUserNotificationCenterDelegate {
         case .risk(let r, let host): return ("Press \u{201C}\(r.name.prefix(60))\u{201D}?", "\(r.explanation) On \(host).")
         case .plan: return ("Review the plan", "Saarthi has a plan for your task.")
         case .checkIn(let title, let message): return (title, message)
+        case .phone(let host, _): return ("Give your number to \(host)?", "Open Saarthi to answer.")
+        case .code(let host): return ("Enter the code from \(host)", "Open Saarthi, tap the code field and then the code above the keyboard.")
         }
     }
 
     /// Scripts and plans must be read in the app, so their notification has no buttons.
     static func hasButtons(_ kind: Card.Kind) -> Bool {
-        switch kind { case .script, .plan: return false; default: return true }
+        switch kind { case .script, .plan, .phone, .code: return false; default: return true }
     }
 
     func show(_ card: Card) {

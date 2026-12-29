@@ -294,17 +294,42 @@
     return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
   }
 
+  // A drawn menu keeps its real field unseen, or a few pixels wide, inside the box people press.
+  function menuBox(el) {
+    if (tagOf(el) !== 'input' || roleOf(el) !== 'combobox') return null;
+    const size = el.getBoundingClientRect();
+    if (parseFloat(styleOf(el).opacity) !== 0 && size.width >= 8 && size.height >= 8) return null;
+    for (let i = 0, n = el; i < 5 && (n = parentOf(n)); i++) {
+      const r = n.getBoundingClientRect();
+      if (r.width >= 40 && r.height >= 16) return visible(n) ? n : null;
+    }
+    return null;
+  }
+  // The short text that stands before a box: its label, when the page does not link the two.
+  function labelBefore(box) {
+    for (let i = 0, n = box; i < 5 && n; i++, n = parentOf(n)) {
+      for (let p = n.previousElementSibling; p; p = p.previousElementSibling) {
+        const r = p.getBoundingClientRect();
+        const s = r.width > 1 && r.height > 1 ? textOf(p) : '';
+        if (s) return s.length <= 40 ? s : '';
+      }
+    }
+    return '';
+  }
+
   // ---- Tree --------------------------------------------------------------
   function describeLine(el, role, interactive) {
-    const name = nameOf(el);
+    const box = menuBox(el);
+    const name = nameOf(el) || (box ? labelBefore(box) : '');
     let line = role || 'clickable';
     if (name) line += ' ' + quote(name);
     if (role === 'heading') line += ' level=' + (el.getAttribute('aria-level') || tagOf(el).slice(1));
-    if (interactive || role === 'iframe') line += ' [' + refFor(el) + ']';
+    // A field that cannot be seen cannot be pressed either; its box can.
+    if (interactive || role === 'iframe') line += ' [' + refFor(box && parseFloat(styleOf(el).opacity) === 0 ? box : el) + ']';
     if (role === 'link' && el.getAttribute('href')) line += ' href=' + quote(clean(el.getAttribute('href'), 200));
     if (isHumanCheck(el)) line += ' human-check';
     if (role === 'textbox' || role === 'searchbox' || role === 'combobox' || role === 'slider' || role === 'spinbutton') {
-      const raw = tagOf(el) === 'select' ? (el.selectedOptions[0] || {}).text : 'value' in el ? el.value : editable(el) ? el.textContent : '';
+      const raw = tagOf(el) === 'select' ? (el.selectedOptions[0] || {}).text : 'value' in el ? el.value || (box ? textOf(box) : '') : editable(el) ? el.textContent : '';
       if (isSensitive(el)) line += ' sensitive filled=' + (raw ? 'yes' : 'no');
       else if (raw) line += ' value=' + quote(clean(raw));
     }
@@ -361,6 +386,7 @@
     const tag = tagOf(el);
     if (el.id === OVERLAY_ID || /^(script|style|noscript|template|head|option|optgroup)$/.test(tag)) return [];
     const s = styleOf(el);
+    if (s.display !== 'none' && s.visibility !== 'hidden' && !el.hasAttribute('inert') && !el.disabled && menuBox(el)) return [{ line: describeLine(el, 'combobox', true), kids: [] }];
     if (s.display === 'none' || parseFloat(s.opacity) === 0 || el.hasAttribute('inert')) return [];
     if (marked(el) && !shownAnyway.has(el)) return [...layers].filter(l => l !== el && contains(el, l)).flatMap(l => element(l, all, inControl));
     const r = el.getBoundingClientRect();
@@ -622,10 +648,11 @@
     const pointer = { ...init, pointerId: 1, pointerType: 'touch', isPrimary: true };
     moveOnto(el, init, pointer);
     el.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
-    el.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
-    const f = closest(el, n => typeof n.focus === 'function' && natively(n));
+    const moves = el.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
+    const f = moves && closest(el, n => typeof n.focus === 'function' && natively(n));
     if (f) { quietKeyboard(f); f.focus({ preventScroll: true }); }
-    else { const a = active(); if (a) a.blur(); }
+    // A page that cancels the press keeps the focus where it put it: drawn menus close when their field loses it.
+    else if (moves) { const a = active(); if (a) a.blur(); }
     const up = () => {
       el.dispatchEvent(new PointerEvent('pointerup', pointer));
       el.dispatchEvent(new MouseEvent('mouseup', init));
@@ -760,6 +787,54 @@
     }
     if (tagOf(el) === 'input' && !BUTTON_TYPES.has(el.type) || tagOf(el) === 'textarea' || editable(el)) return { name, ...insert(el, String(value), true) };
     return { ok: false, error: label(el) + ' is not a form field' };
+  }
+
+  // The number comes from the app after the user allowed it, so it goes only into a field that asks for one.
+  function fillPhone(ref, number) {
+    const el = byRef(ref);
+    if (!el) return STALE;
+    if (isSensitive(el)) return SECRET;
+    if (isHumanCheck(el)) return HUMAN;
+    const says = [nameOf(el), el.name, el.id, el.getAttribute('autocomplete'), el.placeholder, nameOf(el) ? '' : labelBefore(el)].join(' ');
+    if (tagOf(el) !== 'input' || !/^(tel|text|number)$/.test(el.type) || !(el.type === 'tel' || /phone|mobile|whats ?app|\btel\b|contact n|मोबाइल|फ़ोन|फोन/i.test(says)))
+      return { ok: false, error: label(el) + ' does not look like a phone number field' };
+    // Without a number this only says whether the field fits.
+    if (!number) return { ok: true, name: nameOf(el) };
+    if (el.maxLength > 0 && el.maxLength < number.length) return { ok: false, error: 'the saved number has ' + number.length + ' digits and this field takes ' + el.maxLength + '; ask the user to type it' };
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const r = insert(el, number, true);
+    return r.ok ? { ok: true, name: nameOf(el) } : r;
+  }
+
+  // The boxes of a code: often one for each digit.
+  function codeBoxes(el) {
+    if (el.maxLength !== 1) return [el];
+    for (let i = 0, n = el; i < 5 && (n = parentOf(n)); i++) {
+      const all = [...n.querySelectorAll('input')].filter(b => b.maxLength === 1 && visible(b));
+      if (all.length >= 4) return all;
+    }
+    return [el];
+  }
+  // The user fills this field. iOS offers the code from the message above the keyboard when the field says what it is for.
+  function codeReady(ref) {
+    const el = byRef(ref);
+    if (!el) return STALE;
+    if (isHumanCheck(el)) return HUMAN;
+    if (tagOf(el) !== 'input' || BUTTON_TYPES.has(el.type) || /^(checkbox|radio|hidden)$/.test(el.type) || el.type === 'password' && !/otp|code|one.?time|pin/i.test([nameOf(el), el.name, el.id].join(' ')))
+      return { ok: false, error: label(el) + ' is not a code field' };
+    for (const b of codeBoxes(el)) if (!/one-time-code/.test(b.getAttribute('autocomplete') || '')) b.setAttribute('autocomplete', 'one-time-code');
+    const a = active();
+    if (a) a.blur();
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    return { ok: true, name: nameOf(el) };
+  }
+  // Says only whether the code is in, never what it is.
+  function codeState(ref) {
+    const el = byRef(ref);
+    if (!el || !visible(el)) return { ok: true, gone: true };
+    const boxes = codeBoxes(el), size = boxes.reduce((n, b) => n + b.value.trim().length, 0);
+    const need = boxes.length > 1 ? boxes.length : el.maxLength >= 4 && el.maxLength <= 8 ? el.maxLength : 4;
+    return { ok: true, gone: false, filled: size >= need, size };
   }
 
   // The words of the small area around an element: "Slide to pay" stands beside the handle, not on it.
@@ -971,7 +1046,25 @@
     })(root);
     return out;
   }
-  function pageText(maxChars = 12000) {
+  // Only the lines around the asked words: a label often stands on the line before its value.
+  function passages(text, words) {
+    const lines = text.split('\n'), keep = new Set(), absent = [];
+    for (const w of words) {
+      let n = 0;
+      for (let i = 0; i < lines.length && n < 6; i++) {
+        if (!lines[i].toLowerCase().includes(w.toLowerCase())) continue;
+        n++;
+        for (let k = Math.max(0, i - 1); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k);
+      }
+      if (!n) absent.push(quote(w));
+    }
+    let out = '', last = -1;
+    for (const i of [...keep].sort((a, b) => a - b)) { out += (i > last + 1 ? '...\n' : '') + clean(lines[i], 300) + '\n'; last = i; }
+    if (absent.length) out += '(not in the text shown on the page: ' + absent.join(', ') + '. It may use other words, or keep them in a part that opens on a press.)';
+    return out.trim();
+  }
+
+  function pageText(maxChars = 12000, lookFor = []) {
     const body = document.body;
     if (!body) return { ok: true, title: document.title, url: location.href, text: '' };
     const squash = s => (s || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
@@ -982,9 +1075,20 @@
     // The marked part can be a banner or one card of a list while the content is elsewhere.
     const whole = squash(inner(body));
     if (text.length < 40 || text.length < whole.length / 4) text = whole;
+    const words = lookFor.map(w => clean(w)).filter(Boolean);
+    if (words.length) text = passages(whole, words);
     const total = text.length;
     if (total > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + total + ' characters)';
     return { ok: true, title: document.title, url: location.href, text };
+  }
+
+  // Choices, and links that only load another page: the rules and the check of every navigation cover these, so no second opinion is asked.
+  function plainPress(t) {
+    const role = roleOf(t);
+    if (/^(checkbox|radio|option|tab|combobox)$/.test(role)) return true;
+    if (tagOf(t) !== 'a' || role !== 'link' || t.hasAttribute('onclick') || textOf(t).length < 3) return false;
+    try { const u = new URL(t.getAttribute('href'), location.href); return /^https?:$/.test(u.protocol) && u.origin + u.pathname + u.search !== location.origin + location.pathname + location.search; }
+    catch (e) { return false; }
   }
 
   // What a second opinion on a press needs to know: the control and its surroundings. `key` names the control for a cache.
@@ -1012,7 +1116,7 @@
       ['fields', fields.filter(f => !BUTTON_TYPES.has(f.type) && f.type !== 'hidden' && tagOf(f) !== 'button').slice(0, 8).map(f => nameOf(f) || f.name || f.type).join(', ')],
       ['nearby text', clean(around, 300)],
     ].filter(p => p[1]).map(p => p[0] + ': ' + p[1]).join('\n');
-    return { ok: true, key: said, text: said };
+    return { ok: true, plain: plainPress(t), key: said, text: said };
   }
 
   // Enough of the page to say what kind it is.
@@ -1069,6 +1173,9 @@
     scroll: json(scroll),
     scrollTo: json(ref => { const el = byRef(ref); if (!el) return STALE; el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); return { ok: true, ...info(el) }; }),
     pageText: json(pageText),
+    fillPhone: json(fillPhone),
+    codeReady: json(codeReady),
+    codeState: json(codeState),
     rectOf: json(ref => { const el = byRef(ref); return el ? { ok: true, ...rect(el) } : STALE; }),
     describe: json(ref => { const el = byRef(ref); return el ? { ok: true, ...info(el) } : STALE; }),
     describeActive: json(() => { const el = active(); return el ? { ok: true, ...info(el) } : { ok: false, error: 'no field is focused; click the field first' }; }),
@@ -1077,7 +1184,9 @@
     brief: json(brief),
     urlRisk: json(url => ({ ok: true, category: urlRisk(url) })),
     riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', token: token(r || null) }; }),
-    quietMs: json(() => ({ ok: true, ms: performance.now() - lastMutation })),
+    // `chars` also counts text that is not drawn: only its changes matter.
+    quietMs: json(() => ({ ok: true, ms: performance.now() - lastMutation, doc: docToken, web: /^http/.test(location.href), ready: document.readyState !== 'loading',
+      chars: document.body ? document.body.textContent.length : 0 })),
     state: json(() => ({ ok: true, href: location.href, mutations, doc: docToken })),
     viewport: json(() => { const v = window.visualViewport; return { ok: true, width: v.width, height: v.height, x: v.offsetLeft, y: v.offsetTop }; }),
     highlight: json(highlight),

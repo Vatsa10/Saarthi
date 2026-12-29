@@ -7,6 +7,7 @@ final class EvalRecorder {
     private let folder: URL
     private let app: AppState
     private var visited: [String] = []
+    private var pending: Task<Void, Never>?
     private var shots = 0
 
     init(id: String, app: AppState) {
@@ -37,6 +38,8 @@ final class EvalRecorder {
             case .script: "script"
             case .plan: "plan"
             case .checkIn(let title, _): "check-in \(title)"
+            case .phone(let host, _): "phone \(host)"
+            case .code(let host): "code \(host)"
             }
             write(["event": "card", "what": .string(what)])
         }
@@ -75,11 +78,18 @@ final class EvalRecorder {
             write(["event": "response", "step": .int(step), "stop": .string(r.stopReason), "usage": Self.json(r.usage), "thinkingChars": .int(thinking),
                    "text": .string(text), "ms": .int(Int(seconds * 1000))])
         case .tool(let step, let call, let result, let seconds):
+            // Pages opened to check a fact are closed again before `see` looks.
+            if call.name == "open_pages", !result.isError {
+                for u in (call.input["urls"]?.array ?? []).compactMap(\.string) where !visited.contains(u) && !result.text.contains("url: \(u)\nnot opened") { visited.append(u) }
+            }
             shots += 1
             write(["event": "tool", "step": .int(step), "name": .string(call.name), "input": call.input, "result": .string(String(result.text.prefix(41_000))),
                    "resultChars": .int(result.text.count), "error": .bool(result.isError), "url": .string(web.url?.absoluteString ?? ""),
-                   "title": .string(web.title ?? ""), "ms": .int(Int(seconds * 1000)), "shot": .int(shots)])
-            await shot(String(format: "step-%03d.jpg", shots))
+                   "title": .string(web.title ?? ""), "ms": .int(Int(seconds * 1000)), "shot": .int(shots),
+                   "parts": .object(app.executor.spent.mapValues { .int(Int($0 * 1000)) })])
+            // Taken while the model thinks, so that recording does not count as the agent's time.
+            let name = String(format: "step-%03d.jpg", shots), before = pending
+            pending = Task { await before?.value; await self.shot(name) }
         case .note(let s):
             write(["event": "note", "what": .string(s)])
         }
@@ -96,6 +106,7 @@ final class EvalRecorder {
 
     private func finish() async {
         see()
+        await pending?.value
         await shot("final.jpg")
         let page = try? await PageBridge(webView: app.tabs.selected.webView).call("pageText", [30_000])
         try? Data((page?["text"]?.string ?? "").utf8).write(to: folder.appending(path: "final-page.txt"))

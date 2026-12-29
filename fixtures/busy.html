@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Busy</title></head>
+<body><h1>Busy page</h1><div id="slide">Slides</div><button id="b">Load results</button><div id="out"></div>
+<a href="/other.html">Read the whole story</a><a href="#top">Back to top</a><button id="p">Place order</button><label><input type="checkbox">Red</label>
+<script>
+let n = 0; setInterval(() => { slide.style.left = (n++ % 9) + 'px'; }, 100);
+b.onclick = () => { setTimeout(() => { out.textContent = 'Results: ' + 'ticket '.repeat(20); clearInterval(1); }, 3000); };
+</script></body></html>

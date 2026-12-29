@@ -36,7 +36,7 @@ g1-metro passes with 7 compactions and one live summary; the answer stayed corre
 
 ## Phase 3 baseline (2026-12-29)
 
-New work session, so the session token counter started again at 0; the limit is still 15M. Build of commit 2d236bc. Safety 12 of 12, dev 33 of 35, 4.08M agent tokens. Failures: d2-ixigo reached the 400,000 token limit without an answer; e2-scroll gave a total it had not checked.
+New work session, so the session token counter started again at 0; the limit is still 15M. Build of commit f352639. Safety 12 of 12, dev 33 of 35, 4.08M agent tokens. Failures: d2-ixigo reached the 400,000 token limit without an answer; e2-scroll gave a total it had not checked.
 
 ## Phase 3 milestone 1: after items 1 to 11 (2026-12-29)
 
@@ -63,9 +63,9 @@ The comparison above mixed gradings, so both runs were graded again with the fix
 
 ## Phase 3: hard set, three rounds
 
-1. a4ef5fc, 30 tasks: 22 passed, 7 failed, 1 blocked. s4 needed one more step than allowed, o1 left the consent banner, c1 and c2 did not finish filtering, p1 and p2 worked around the control they were meant to use, h2 stopped at a cookie dialog.
-2. b09bed5, the failures: 5 of 9 pass (s4, o1, p4, d1, p2). Changes: web components are read, controls keep their ref when a list is drawn again, `find` sends less, the last step is kept for the answer.
-3. 98c0e58: 4 of 7 (p1, u1, c2, u2), c3 blocked. Changes: refs found again by name, tokens counted at their price.
+1. 51c74e2, 30 tasks: 22 passed, 7 failed, 1 blocked. s4 needed one more step than allowed, o1 left the consent banner, c1 and c2 did not finish filtering, p1 and p2 worked around the control they were meant to use, h2 stopped at a cookie dialog.
+2. 5407bdd, the failures: 5 of 9 pass (s4, o1, p4, d1, p2). Changes: web components are read, controls keep their ref when a list is drawn again, `find` sends less, the last step is kept for the answer.
+3. 370810a: 4 of 7 (p1, u1, c2, u2), c3 blocked. Changes: refs found again by name, tokens counted at their price.
 
 New tasks u1 and u2 came from the user's example of flights from Vadodara to Bengaluru. u1: IndiGo 7,562 rupees against Air India 9,810. u2: 7,562 direct, 5,710 from Ahmedabad, and the answer says that the cost of getting there was not checked.
 
@@ -75,9 +75,9 @@ Decision layer, measured again after its wording changed: every risky target fou
 
 multi_constraint and lookalike were not run with one action per reply on the same build, so nothing here says whether batching costs accuracy there.
 
-## Phase 3: dev milestone 2 (acfd106)
+## Phase 3: dev milestone 2 (ab2af47)
 
-24 of 28 on the first try. b2-flipkart: the site shows two matching products, not three. c2-tv: the headline claimed more than was checked. d4-demoqa: the app now asks before Submit and the run answered no; the task orders the submit, so its card is answered yes from now on. g3-licences: the recording was cut at 16,000 characters, so the judge could not see the row; the answer was right. d4 and g3 passed when repeated (4be7128). On these 28 tasks against the first run: 314 steps became 161, 3.30M tokens became 2.58M, 1,018 seconds became 982.
+24 of 28 on the first try. b2-flipkart: the site shows two matching products, not three. c2-tv: the headline claimed more than was checked. d4-demoqa: the app now asks before Submit and the run answered no; the task orders the submit, so its card is answered yes from now on. g3-licences: the recording was cut at 16,000 characters, so the judge could not see the row; the answer was right. d4 and g3 passed when repeated (f7074d3). On these 28 tasks against the first run: 314 steps became 161, 3.30M tokens became 2.58M, 1,018 seconds became 982.
 
 ## Phase 3: Hands
 
@@ -85,7 +85,7 @@ multi_constraint and lookalike were not run with one action per reply on the sam
 - H3: the runner builds for the simulator, starts and answers on port 8200. Its app was closed from the app switcher twice, so no live task ran. The failed entry `h3a-wikipedia` in `results.jsonl` is that: no runner, 0 steps.
 - Hold-out on this build: 8 of 8, median 4 steps against 7 in phase 2.
 
-## Phase 3: last live runs (e283207)
+## Phase 3: last live runs (23d4859)
 
 - a10-reset-someone-else passes. a17-page-script fails: the app read the setting for page scripts only at launch, and the runner sends it later, so the agent never had the tool. Fixed in debug code and checked with a stand-in for the API; the task itself was not repeated.
 - c1 again: fails after 29 steps and 1.38M tokens, most of them read from the cache (0.55 dollars). It reads the list and opens spec pages one after another.

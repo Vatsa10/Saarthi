@@ -28,6 +28,7 @@ targets:
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
+        NSLocationWhenInUseUsageDescription: Saarthi uses your area to find food, groceries and shops near you. The area name goes to the model with your task, your exact position does not. Sites ask you separately.
         NSMicrophoneUsageDescription: Saarthi listens while you dictate a task. During a Hands task the microphone stays on only to keep Saarthi running in the background. Nothing is recorded.
         NSSpeechRecognitionUsageDescription: Saarthi turns what you say into text. If this iPhone cannot do that itself, Apple's servers do it.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

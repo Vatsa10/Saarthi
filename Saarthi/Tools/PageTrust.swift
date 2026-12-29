@@ -47,7 +47,7 @@ enum PageTrust: Equatable {
     func after(_ c: ToolCall, moved: Bool, focused: Bool) -> PageTrust {
         if Self.looks(c) { return self }
         if moved { return .unknown }
-        if c.name == "form_input" { return .focusOnly }
+        if ["form_input", "fill_phone"].contains(c.name) { return .focusOnly }
         guard c.name == "computer" else { return .unknown }
         switch c.input["action"]?.string {
         case "type": return .focusOnly

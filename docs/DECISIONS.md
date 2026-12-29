@@ -108,3 +108,17 @@ Found with the hard set.
 - **Notifications and the microphone are required** before a Hands task starts: the first is where questions are asked, the second keeps the app alive.
 - **The key's name** (8 characters) is shown after pairing. For pairing on the same phone the runner shows no key to compare it with, so the app says to allow only a request one has just started.
 - **H3 was not completed.** The runner builds and starts in the simulator and answers on port 8200, but its app was closed from the app switcher twice during the test, so it was not started a third time. `devtools/hands-sim.sh` and `evals/run.py --suite hands` repeat it.
+
+## Everyday sign-ins, place and speed (2026-12-29)
+
+- **Location is an area, not a position.** The app turns the position into words (neighbourhood, town, postal code) and gives only those to the model. iOS asks the user first; a switch in Settings turns it off. A site that wants the exact position asks separately, through WebKit.
+- **The user's number is filled in by the app.** `fill_phone` shows a card with the number on every site and every time, also in Auto. The model gets no digits: they are taken out of every text result. A screenshot of a page that shows the number still shows it.
+- **The number goes only into a field that asks for one**, judged by its type, name and label, so that a page cannot have it put into a comment box.
+- **One-time codes stay with the user.** `wait_for_code` marks the page's field as a one-time code, so iOS offers the code from the message above the keyboard. The user taps the field and then the code; the app only watches whether the field is full. The rule that the agent never types or reads a code is unchanged. Doing it in one tap would need the app itself to take the code and type it, which that rule forbids.
+- **The number has no country code**, because sites in the user's country expect it that way. A number for a site abroad must be typed by the user.
+- **Drawn menus.** A press no longer takes the focus away when the page cancels the press, as in a real browser; menus closed at once because of that. Their unseen field is listed as a combobox whose ref is the visible box.
+- **`look_for`** on `open_pages` and `get_page_text` returns only the lines around given words. Pages opened that way close again.
+- **A condition without a filter** is checked on at most about twelve candidates; the answer says what was and was not checked.
+- **No second opinion for plain presses**: checkboxes, radio buttons, options, tabs, comboboxes, and links that only load another address. The rules and the check of every navigation still cover them. All other presses are judged as before.
+- **Settling**: a new page counts as ready once its text is there and quiet, even while images load; a page that moves all the time counts once its text stays the same for a second.
+- **c3** moved from Springer Link, which refused every search, to the DOAB directory.

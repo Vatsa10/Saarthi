@@ -17,6 +17,9 @@ final class Settings {
     var askInNotifications: Bool { didSet { defaults.set(askInNotifications, forKey: "askInNotifications") } }
     /// The costs and risks of Hands were shown and accepted.
     var handsAccepted: Bool { didSet { defaults.set(handsAccepted, forKey: "handsAccepted") } }
+    var useLocation: Bool { didSet { defaults.set(useLocation, forKey: "useLocation") } }
+    /// The user's own number, digits only. In the Keychain, not in the defaults.
+    var phone: String { didSet { if phone != oldValue { _ = Keychain.write(phone, Keychain.phone) } } }
     private(set) var hasKey = false
 
     @ObservationIgnored let baseURL: URL
@@ -31,6 +34,8 @@ final class Settings {
         autoConfirmed = defaults.bool(forKey: "autoConfirmed")
         askInNotifications = defaults.bool(forKey: "askInNotifications")
         handsAccepted = defaults.bool(forKey: "handsAccepted")
+        useLocation = defaults.object(forKey: "useLocation") as? Bool ?? true
+        phone = Keychain.read(Keychain.phone) ?? ""
         var base = URL(string: "https://api.anthropic.com")!
         var mock = false
         #if DEBUG
@@ -63,6 +68,7 @@ final class Settings {
 enum Keychain {
     /// The key that lets this app control the phone through Saarthi Hands.
     static let hands = "hands-key"
+    static let phone = "phone-number"
 
     private static func query(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Saarthi", kSecAttrAccount as String: account]

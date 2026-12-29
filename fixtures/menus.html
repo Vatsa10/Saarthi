@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bike</title>
+<style>.box{position:relative;width:220px;height:40px;border:1px solid;display:grid}.box>*{grid-area:1/1}.list{border:1px solid}
+.unseen{opacity:0;width:1px;border:0;padding:0;transform:scale(.01)}.thin{width:2px;border:0;padding:0}</style></head>
+<body><h1>Bike</h1>
+<div><p>State</p><div class="box" id="state"><div id="now">Delhi</div><input class="unseen" id="stateField" role="combobox" aria-expanded="false" inputmode="none"></div><div id="states"></div></div>
+<div><p>Colour</p><div class="box"><div>Choose</div><input class="thin" id="colourField" role="combobox" aria-expanded="false"></div></div>
+<div style="display:none"><p>Dealer</p><div class="box"><div>None</div><input class="unseen" role="combobox"></div></div>
+<p id="price">Price in Delhi: 100</p>
+<script>
+// Opens on the press, as drawn menus do, and closes when its field loses the focus.
+state.addEventListener('mousedown', e => {
+  e.preventDefault(); stateField.focus();
+  states.innerHTML = '<div class="list"><div role="option">Karnataka</div><div role="option">Kerala</div></div>';
+  states.querySelectorAll('[role=option]').forEach(o => o.onclick = () => { now.textContent = o.textContent; price.textContent = 'Price in ' + o.textContent + ': 90'; states.innerHTML = ''; });
+});
+stateField.addEventListener('blur', () => { states.innerHTML = ''; });
+</script></body></html>

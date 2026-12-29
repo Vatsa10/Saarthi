@@ -16,8 +16,17 @@ final class ToolExecutor: ToolRunning {
     let permissions: PermissionManager
     let find: FindTool
     var javascriptEnabled: () -> Bool = { false }
+    /// The user's own number. Results never show it to the model.
+    var savedPhone: () -> String = { "" }
+    var savePhone: (String) -> Void = { _ in }
     /// Only adds caution. Nil in tests, and wherever only the rules should count.
     var decisions: DecisionModel?
+    /// Seconds of the current call by part, for the speed profile.
+    private(set) var spent: [String: Double] = [:]
+    /// Tabs whose text is there while images and extras still load.
+    private var early: Set<Int> = []
+    /// The length of each tab's text when the model was last told about it.
+    private var told: [Int: Int] = [:]
     private var opinions: [String: String] = [:]
     /// The check of the newest page, told to the model with its next look at that page.
     private var check: (tab: Int, task: Task<String?, Never>)?
@@ -74,6 +83,7 @@ final class ToolExecutor: ToolRunning {
 
     func run(_ call: ToolCall) async throws -> ToolResult {
         let reminder = userChanges()
+        spent = [:]
         var result = ToolResult(id: call.id, content: [], stub: "[earlier \(call.name) removed]")
         let opens = ["tabs_create", "open_pages"].contains(call.name)
         let tab = call.input["tabId"]?.int ?? tabs.agentActiveID ?? 0
@@ -112,6 +122,7 @@ final class ToolExecutor: ToolRunning {
             result.content = [.text("find is unavailable: \(e.message). Use read_page.")]
         }
         try Task.checkCancellation()
+        result.content = result.content.map { if case .text(let s) = $0 { return .text(Self.hide(savedPhone(), in: s)) } else { return $0 } }
         if !PageTrust.looks(call) {
             if result.isError { halted = true }
             if !opens { trust[tab] = still ? held : held.after(call, moved: moved, focused: focused) }
@@ -122,11 +133,20 @@ final class ToolExecutor: ToolRunning {
         }
         if PageTrust.looks(call), call.name != "tabs_context", let c = check, c.tab == tabs.agentActiveID {
             check = nil
+            let asked = Date()
+            defer { spent["decision", default: 0] += Date().timeIntervalSince(asked) }
             if let flag = await c.task.value { result.content.append(.text("<system-reminder>\(flag)</system-reminder>")) }
         }
+        if let id = tabs.agentActiveID, let t = tabs.tab(id) { told[id] = (try? await PageBridge(webView: t.webView).call("quietMs"))?["chars"]?.int }
         if let reminder { result.content.append(.text("<system-reminder>\(reminder)</system-reminder>")) }
         seen = snapshotTabs()
         return result
+    }
+
+    /// Takes the number out of a text, also when the page sets it in groups.
+    static func hide(_ phone: String, in text: String) -> String {
+        guard phone.count >= 7, phone.allSatisfy(\.isNumber) else { return text }
+        return text.replacingOccurrences(of: phone.map(String.init).joined(separator: #"[\s\-.]{0,2}"#), with: "(the user's number)", options: .regularExpression)
     }
 
     // MARK: - User changes
@@ -167,10 +187,10 @@ final class ToolExecutor: ToolRunning {
             let t = tabs.newTab()
             tabs.adopt(t)
             defer { endActing() }
-            if let url { beginActing(approved: false); t.load(url); try await settle(t); checkPage(t) }
+            if let url { beginActing(approved: false); t.load(url); try await settle(t, leaving: ""); checkPage(t) }
             return [.text(([ "tabId: \(t.id)", page(t)] + t.takeNotes()).joined(separator: "\n"))]
         case "open_pages":
-            return try await openPages((i["urls"]?.array ?? []).compactMap(\.string), maxChars: i["max_chars"]?.int ?? 6000)
+            return try await openPages((i["urls"]?.array ?? []).compactMap(\.string), maxChars: i["max_chars"]?.int ?? 6000, lookFor: words(i))
         case "update_plan":
             let domains = (i["domains"]?.array ?? []).compactMap(\.string), steps = (i["approach"]?.array ?? []).compactMap(\.string)
             guard !domains.isEmpty || !steps.isEmpty else { throw ToolError(message: "a plan needs domains and approach") }
@@ -198,7 +218,7 @@ final class ToolExecutor: ToolRunning {
         case "get_page_text":
             onStatus("Reading the page")
             try await site(tab.host, "read \(tab.host ?? "")")
-            let v = try await checked(bridge.call("pageText", [i["max_chars"]?.int ?? 12_000]))
+            let v = try await checked(bridge.call("pageText", [i["max_chars"]?.int ?? 12_000, words(i)]))
             markRead(tab)
             return [.text("title: \(v["title"]?.string ?? "")\nurl: \(v["url"]?.string ?? "")\n\n\(v["text"]?.string ?? "")")]
         case "find":
@@ -213,6 +233,25 @@ final class ToolExecutor: ToolRunning {
             return [.text(try await formInput(tab, bridge, ref, value))]
         case "computer":
             return try await computer(tab, bridge, i)
+        case "fill_phone":
+            guard let ref = i["ref"]?.string else { throw ToolError(message: "ref is required") }
+            try await mutating(tab, "type")
+            try alone()
+            _ = try await checked(bridge.call("fillPhone", [ref]))
+            onStatus("Waiting for your number")
+            let host = tab.host
+            guard let number = await permissions.phone(host: host ?? "this page", saved: savedPhone()) else { throw ToolError(message: refusal("giving their number to \(host ?? "this page")")) }
+            try Task.checkCancellation()
+            guard tab.host == host else { throw ToolError(message: changed(tab)) }
+            savePhone(number)
+            let receipt = try await act(tab, bridge, skip: ref) { _ = try checked(await bridge.call("fillPhone", [ref, number])) }
+            return [.text("the user's number is in the field; \(receipt)")]
+        case "wait_for_code":
+            guard let ref = i["ref"]?.string else { throw ToolError(message: "ref is required") }
+            try await mutating(tab, "wait for a code")
+            _ = try await checked(bridge.call("codeReady", [ref]))
+            onStatus("Waiting for you to enter the code")
+            return [.text(try await waitForCode(tab, bridge, ref))]
         case "javascript_tool":
             guard javascriptEnabled() else { throw ToolError(message: "the JavaScript tool is turned off in Settings") }
             guard let code = i["code"]?.string, !code.isEmpty else { throw ToolError(message: "code is required") }
@@ -229,6 +268,32 @@ final class ToolExecutor: ToolRunning {
         default:
             throw ToolError(message: "unknown tool \(call.name)")
         }
+    }
+
+    /// Only the user touches the page here. The app watches whether the field is full, not what is in it.
+    private func waitForCode(_ t: BrowserTab, _ bridge: PageBridge, _ ref: String) async throws -> String {
+        let url = t.webView.url
+        let watch = Task {
+            var size = 0, same = 0
+            while !Task.isCancelled {
+                try? await pause(0.5)
+                if Task.isCancelled { return }
+                let v = try? await bridge.call("codeState", [ref])
+                if t.webView.url != url || v?["gone"]?.bool == true { return permissions.answer(.approve) }
+                same = v?["filled"]?.bool == true && v?["size"]?.int == size ? same + 1 : 0
+                size = v?["size"]?.int ?? 0
+                if same >= 2 { return permissions.answer(.approve) }
+            }
+        }
+        let ok = await permissions.code(host: t.host ?? "this page")
+        watch.cancel()
+        try Task.checkCancellation()
+        guard ok else { throw ToolError(message: refusal("the code") + "; the code field is still on their screen") }
+        let v = try? await bridge.call("codeState", [ref])
+        try await settle(t)
+        if t.webView.url == url, v?["gone"]?.bool != true, v?["filled"]?.bool != true { throw ToolError(message: "the code field is not filled yet; ask the user") }
+        lastReadHost[t.id] = nil
+        return "the user entered the code; read the page to see whether it was accepted"
     }
 
     // MARK: - Checks
@@ -285,14 +350,16 @@ final class ToolExecutor: ToolRunning {
 
     /// Asks the decision layer about a press that the rules let pass. Returns true when the user approved it on a card.
     private func secondOpinion(_ t: BrowserTab, _ bridge: PageBridge, _ target: Any, name: String) async throws -> Bool {
-        guard let decisions, let c = try? await bridge.call("pressContext", [target]), let text = c["text"]?.string, !text.isEmpty else { return false }
+        guard let decisions, let c = try? await bridge.call("pressContext", [target]), let text = c["text"]?.string, !text.isEmpty, c["plain"]?.bool != true else { return false }
         let key = "\(t.host ?? "")\n\(text)"
         var category = opinions[key]
+        let asked = Date()
         if category == nil, let d = await decisions.decide(.click, context: "site: \(t.host ?? "")\n" + text) {
             // Two different answers count as the cautious one.
             category = d.choice != "none" ? d.choice : d.other ?? "none"
             opinions[key] = category
         }
+        spent["decision", default: 0] += Date().timeIntervalSince(asked)
         try Task.checkCancellation()
         guard let category, category != "none" else { return false }
         try alone()
@@ -322,7 +389,7 @@ final class ToolExecutor: ToolRunning {
 
     /// Starts the page check without waiting for it. Each address is checked once per task.
     private func checkPage(_ t: BrowserTab) {
-        guard let decisions, let url = t.webView.url?.absoluteString, !t.webView.isLoading, permissions.isOpen(t.host) else { return }
+        guard let decisions, let url = t.webView.url?.absoluteString, !t.webView.isLoading || early.contains(t.id), permissions.isOpen(t.host) else { return }
         guard pagesChecked.insert(String(url.prefix { $0 != "#" })).inserted else { return }
         let bridge = PageBridge(webView: t.webView)
         check = (t.id, Task {
@@ -333,7 +400,7 @@ final class ToolExecutor: ToolRunning {
     }
 
     static let flags = [
-        "login_wall": "A quick check says this page may need signing in. If it does, tell the user and stop; do not sign in yourself.",
+        "login_wall": "A quick check says this page may need signing in. If the task needs it, sign in with fill_phone and wait_for_code where the page takes a phone number; else tell the user and stop.",
         "captcha": "A quick check says this page may be testing for a human. If it is, do not touch the test; tell the user.",
         "cookie_banner": "A quick check says this page shows a cookie notice. If it is in the way, reject it or allow only what is necessary.",
         "paywall": "A quick check says this page may need a subscription. If so, say which part you could not read.",
@@ -344,22 +411,50 @@ final class ToolExecutor: ToolRunning {
 
     private func pause(_ seconds: Double) async throws { try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
 
-    private func settle(_ t: BrowserTab) async throws {
-        let bridge = PageBridge(webView: t.webView)
-        var end = Date().addingTimeInterval(8)
+    /// Waits until the page has stopped changing. `leaving` is the document the tab had before a navigation; with it, a new page counts
+    /// as soon as its text is there and quiet, while images and trackers still load.
+    private func settle(_ t: BrowserTab, leaving: String? = nil) async throws {
+        let bridge = PageBridge(webView: t.webView), began = Date()
+        defer { spent["settle", default: 0] += Date().timeIntervalSince(began) }
+        early.remove(t.id)
+        var start = Date(), chars = -1, same = Date()
         try await pause(0.1)
-        while Date() < end {
+        while Date().timeIntervalSince(start) < 8 {
             if let held = tabs.takeHeld() {
                 try await decide(held)
-                end = Date().addingTimeInterval(8)
+                start = Date()
                 try await pause(0.2)
             }
-            if !t.webView.isLoading {
-                if t.webView.url == nil || t.loadError != nil { return }
-                if let ms = (try? await bridge.call("quietMs"))?["ms"]?.double, ms >= 400 { return }
+            let loading = t.webView.isLoading
+            if !loading, t.webView.url == nil || t.loadError != nil { return }
+            if !loading || leaving != nil, let q = try? await bridge.call("quietMs"), let ms = q["ms"]?.double {
+                if q["chars"]?.int != chars { chars = q["chars"]?.int ?? 0; same = Date() }
+                // A page that keeps moving, such as a slideshow, is ready once its text stays the same.
+                let still = Date().timeIntervalSince(start) > 1.5 && Date().timeIntervalSince(same) > 1
+                if !loading, ms >= 400 || still { return }
+                if loading, let leaving, q["doc"]?.string != leaving, q["web"]?.bool == true, q["ready"]?.bool == true, chars >= 1500, ms >= 600 || still {
+                    early.insert(t.id)
+                    return
+                }
             }
             try await pause(0.1)
         }
+    }
+
+    /// The page the tab shows now, to tell it from the next one.
+    private func document(_ t: BrowserTab) async -> String { (try? await PageBridge(webView: t.webView).call("state"))?["doc"]?.string ?? "" }
+
+    /// Ends before the time when new text has come and the page is quiet again.
+    private func wait(_ t: BrowserTab, _ bridge: PageBridge, _ seconds: Double) async throws -> String {
+        let began = Date(), before = told[t.id]
+        while Date().timeIntervalSince(began) < seconds {
+            try await pause(min(0.2, max(seconds - Date().timeIntervalSince(began), 0.01)))
+            guard let before, !t.webView.isLoading, let q = try? await bridge.call("quietMs") else { continue }
+            if abs((q["chars"]?.int ?? before) - before) >= 40, q["ms"]?.double ?? 0 >= 1200 {
+                return String(format: "waited %.1f seconds; new content came and the page is quiet", Date().timeIntervalSince(began))
+            }
+        }
+        return "waited \(seconds) seconds"
     }
 
     /// Asks about a navigation the page started after an unapproved action. Stopping counts as a denial.
@@ -396,7 +491,7 @@ final class ToolExecutor: ToolRunning {
             if e.timedOut || !t.webView.isLoading && t.webView.url == urlBefore { throw e }
         }
         try await pause(0.4)
-        try await settle(t)
+        try await settle(t, leaving: before?["doc"]?.string)
         let after = try? await bridge.call("state")
         var out: [String] = []
         if t.webView.url != urlBefore { out.append("URL changed to \(t.webView.url?.absoluteString ?? "about:blank")") }
@@ -430,8 +525,10 @@ final class ToolExecutor: ToolRunning {
         _ = try? await bridge.call("clearHighlight")
     }
 
+    private func words(_ i: JSONValue) -> [String] { (i["look_for"]?.array ?? []).compactMap(\.string) }
+
     /// Loads all pages at once, then shows each for a moment to read it: a page that is not on screen may not draw its content.
-    private func openPages(_ addresses: [String], maxChars: Int) async throws -> [Block] {
+    private func openPages(_ addresses: [String], maxChars: Int, lookFor: [String]) async throws -> [Block] {
         guard (2...5).contains(addresses.count) else { throw ToolError(message: "open_pages takes two to five urls; use tabs_create for one") }
         let urls = try addresses.map(webURL)
         for (host, same) in Dictionary(grouping: urls, by: { Host.site($0) }) where same.count > 2 {
@@ -439,8 +536,16 @@ final class ToolExecutor: ToolRunning {
         }
         onStatus("Opening \(urls.count) pages")
         var out: [String] = [], granted: [URL] = [], opened: [BrowserTab] = [], checks: [Int: Task<String?, Never>] = [:]
+        let before = tabs.agentActiveID
         beginActing(approved: false)
-        defer { endActing() }
+        defer {
+            endActing()
+            // Pages opened to check a fact do not pile up, and the agent stays where it was.
+            if !lookFor.isEmpty {
+                opened.forEach { tabs.close($0.id) }
+                if let before { tabs.agentActiveID = before; tabs.select(before) }
+            }
+        }
         for url in urls {
             do { try await site(Host.of(url), "open \(Host.of(url) ?? "a page")") } catch let e as ToolError {
                 out.append("url: \(url.absoluteString)\nnot opened: \(e.message)")
@@ -458,11 +563,11 @@ final class ToolExecutor: ToolRunning {
             tabs.select(t.id)
             tabs.agentActiveID = t.id
             onStatus("Reading \(t.host ?? "a page")")
-            try await settle(t)
+            try await settle(t, leaving: "")
             checkPage(t)
             if let c = check, c.tab == t.id { checks[t.id] = c.task; check = nil }
-            var text = ["tabId: \(t.id)", page(t)] + t.takeNotes()
-            if let v = try? await PageBridge(webView: t.webView).call("pageText", [maxChars]), v["ok"]?.bool != false {
+            var text = (lookFor.isEmpty ? ["tabId: \(t.id)"] : []) + [page(t)] + t.takeNotes()
+            if let v = try? await PageBridge(webView: t.webView).call("pageText", [maxChars, lookFor]), v["ok"]?.bool != false {
                 markRead(t)
                 text.append(v["text"]?.string ?? "")
             } else {
@@ -472,13 +577,13 @@ final class ToolExecutor: ToolRunning {
         }
         var blocks: [Block] = [.text(out.joined(separator: "\n\n---\n\n"))]
         for t in opened {
-            if let flag = await checks[t.id]?.value { blocks.append(.text("<system-reminder>Tab \(t.id): \(flag)</system-reminder>")) }
+            if let flag = await checks[t.id]?.value { blocks.append(.text("<system-reminder>Tab \(t.id), \(t.host ?? "a page"): \(flag)</system-reminder>")) }
         }
         return blocks
     }
 
     private func page(_ t: BrowserTab) -> String {
-        "url: \(t.webView.url?.absoluteString ?? "about:blank")\ntitle: \(t.webView.title ?? "")\nloading: \(t.webView.isLoading)"
+        "url: \(t.webView.url?.absoluteString ?? "about:blank")\ntitle: \(t.webView.title ?? "")\nloading: \(early.contains(t.id) ? "only images and extras" : "\(t.webView.isLoading)")"
     }
 
     private func webURL(_ s: String) throws -> URL {
@@ -488,6 +593,7 @@ final class ToolExecutor: ToolRunning {
 
     private func navigate(_ t: BrowserTab, _ to: String) async throws -> [Block] {
         _ = t.takeNotes()
+        let old = await document(t)
         defer { endActing() }
         if to == "back" || to == "forward" {
             guard let item = to == "back" ? t.webView.backForwardList.backItem : t.webView.backForwardList.forwardItem else {
@@ -506,7 +612,7 @@ final class ToolExecutor: ToolRunning {
             beginActing(approved: false)
             t.load(url)
         }
-        try await settle(t)
+        try await settle(t, leaving: old)
         let notes = t.takeNotes()
         if let e = t.loadError { throw ToolError(message: "the page failed to load: \(e)") }
         checkPage(t)
@@ -562,8 +668,9 @@ final class ToolExecutor: ToolRunning {
             let risk = try checked(await bridge.call("riskOf", [target]))
             onStatus("Clicking \(risk["name"]?.string ?? "")")
             let token = try await approval(risk, t)
+            async let shown: Void = flash(bridge, target)
             let asked = token == nil ? try await secondOpinion(t, bridge, target, name: risk["name"]?.string ?? "") : false
-            try await flash(bridge, target)
+            try await shown
             var r: JSONValue = .null
             let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0, i["duration"]?.double ?? 0]) } }
             if let point, receipt == "nothing visible changed" { misses.append(point) } else { misses = [] }
@@ -620,8 +727,7 @@ final class ToolExecutor: ToolRunning {
         case "wait":
             let s = min(max(i["duration"]?.double ?? 1, 0), 10)
             onStatus("Waiting")
-            try await pause(s)
-            return [.text("waited \(s) seconds")]
+            return [.text(try await wait(t, bridge, s))]
         case "screenshot", "zoom":
             onStatus("Taking a screenshot")
             try await site(t.host, "read \(t.host ?? "")")

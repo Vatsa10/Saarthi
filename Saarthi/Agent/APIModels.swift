@@ -168,6 +168,9 @@ enum APIError: Error, Equatable {
 }
 
 enum RequestBuilder {
+    /// Set by debug runs that compare settings; nil leaves the choice to the API.
+    static var effort: String?
+
     static func body(model: String, system: String, tools: [JSONValue], messages: [Message], answerOnly: Bool = false) -> JSONValue {
         let ephemeral: JSONValue = ["type": "ephemeral"]
         var tools = tools
@@ -177,7 +180,7 @@ enum RequestBuilder {
             blocks[blocks.count - 1]["cache_control"] = ephemeral
             out[i]["content"] = .array(blocks)
         }
-        return [
+        var b: JSONValue = [
             "model": .string(model),
             "max_tokens": 8192,
             "stream": true,
@@ -186,6 +189,8 @@ enum RequestBuilder {
             "tools": .array(tools),
             "messages": .array(out)
         ]
+        if let effort { b["output_config"] = ["effort": .string(effort)] }
+        return b
     }
 
     /// One request without tools or streaming, used by `find` and by the context summary.

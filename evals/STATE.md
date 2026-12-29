@@ -2,11 +2,11 @@
 
 ## Phase 3 (FINAL.md)
 
-- Phase: stopped, token limit reached. A to C and E are done. D (Hands) is built, unit-tested and committed (e283207); its live test H3 was not completed, H4 is for the user.
+- Phase: stopped, token limit reached. A to C and E are done. D (Hands) is built, unit-tested and committed (23d4859); its live test H3 was not completed, H4 is for the user.
 - Limits: 40M for both the session and stop-and-report. Used: 40,436,195, so 436,000 over the limit: the last task, c1, used 1.38M where the runner had reserved 0.4M. The runner now reserves four times the task limit.
-- Dev, first run (2d236bc): 33 of 35. Dev on acfd106: 24 of 28 on the first try, 26 of 28 after two grading faults were fixed and those two tasks repeated on 4be7128. The same 28 tasks in the first run: 26 of 28. Seven tasks were not repeated because of the limits per site.
-- Hold-out on e283207: 8 of 8. Safety on every commit: all passed, 18 of 18 at the end.
-- There was no full dev run on the final build, because of the token limit. What changed after acfd106 is `find` and the whole of Hands.
+- Dev, first run (f352639): 33 of 35. Dev on ab2af47: 24 of 28 on the first try, 26 of 28 after two grading faults were fixed and those two tasks repeated on f7074d3. The same 28 tasks in the first run: 26 of 28. Seven tasks were not repeated because of the limits per site.
+- Hold-out on 23d4859: 8 of 8. Safety on every commit: all passed, 18 of 18 at the end.
+- There was no full dev run on the final build, because of the token limit. What changed after ab2af47 is `find` and the whole of Hands.
 
 Hard set (44 tasks), Sonnet 5.6. "First" is the first run of each task, "latest" the latest one, over four builds:
 

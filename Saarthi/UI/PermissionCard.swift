@@ -4,6 +4,8 @@ import SwiftUI
 struct PermissionCard: View {
     @Environment(AppState.self) private var app
     let card: Card
+    @State private var number = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -27,6 +29,17 @@ struct PermissionCard: View {
                 title(heading)
                 Text(message).detail()
                 buttons { Button("Stop") { app.permissions.answer(.deny) }; primary("Continue", .approve) }
+            case .phone(let host, let saved):
+                title("Give your number to \(host)?")
+                TextField("Mobile number", text: $number).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                    .textFieldStyle(.roundedBorder).focused($typing)
+                    .onAppear { number = saved; typing = saved.isEmpty }
+                Text("Without the country code. Saved in this iPhone’s Keychain for next time.").detail()
+                buttons { deny; primary("Fill in", .number(number)).disabled(number.filter(\.isNumber).count < 7) }
+            case .code(let host):
+                title("Enter the code from \(host)")
+                Text("Tap the code field on the page, then the code above the keyboard. Saarthi goes on by itself and never reads the code.").detail()
+                buttons { Button("Skip") { app.permissions.answer(.deny) }; primary("Done", .approve) }
             }
         }
         .padding(16)

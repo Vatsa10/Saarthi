@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title></head>
+<body><h1>Sign in</h1>
+<label>Mobile number <input id="mobile" type="tel" maxlength="10"></label><label>Name <input id="who"></label><p id="echo"></p>
+<button id="go">Continue</button><div id="code"></div>
+<script>
+mobile.oninput = () => { echo.textContent = 'We will text ' + mobile.value.slice(0, 5) + ' ' + mobile.value.slice(5); };
+go.onclick = () => {
+  code.innerHTML = '<p>Enter the 4 digits we sent</p>' + '<input inputmode="numeric" maxlength="1" aria-label="Digit">'.repeat(4);
+  code.oninput = () => { const v = [...code.querySelectorAll('input')].map(i => i.value).join(''); if (v.length === 4) setTimeout(() => { code.innerHTML = '<h2>Welcome</h2>'; }, 100); };
+};
+</script></body></html>

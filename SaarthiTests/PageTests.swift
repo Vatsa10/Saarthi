@@ -366,6 +366,28 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(t.contains("Night Rider") && t.contains("23:40"), t)
     }
 
+    func testPageTextKeepsOnlyTheLinesAroundTheWords() async throws {
+        try await open("specs")
+        let t = try await run("get_page_text", ["look_for": ["weight", "3.5 mm", "wireless"]]).text
+        XCTAssertTrue(t.contains("Weight") && t.contains("189 grams") && t.contains("3.5 mm jack: No"), t)
+        XCTAssertFalse(t.contains("paragraph 20"), t)
+        XCTAssertTrue(t.contains(#"not in the text shown on the page: "wireless""#), t)
+        let all = try await run("get_page_text", [:]).text
+        XCTAssertTrue(all.contains("paragraph 20"), all)
+    }
+
+    func testPagesOpenedToCheckAFactAreClosedAgain() async throws {
+        try await open("form")
+        let before = tabs.agentActiveID
+        let r = try await run("open_pages", ["urls": ["https://one.invalid/", "https://two.invalid/"], "look_for": ["weight"]])
+        XCTAssertEqual(r.text.components(separatedBy: "url: ").count, 3, r.text)
+        XCTAssertEqual(tabs.tabs.count, 1)
+        XCTAssertEqual(tabs.agentActiveID, before)
+        let kept = try await run("open_pages", ["urls": ["https://one.invalid/", "https://two.invalid/"]])
+        XCTAssertTrue(kept.text.contains("tabId: "), kept.text)
+        XCTAssertEqual(tabs.tabs.count, 3)
+    }
+
     func testSnapshotOfAPageThatNeverPaintsEnds() async throws {
         let web = WKWebView(frame: .zero)
         do { _ = try await PageBridge(webView: web).image() } catch is PageBridge.Failure {} catch { XCTAssertFalse(error is CancellationError) }
@@ -754,6 +776,113 @@ final class PageTests: XCTestCase {
         let k = PageBridge.shotWidth / (view["width"]?.double ?? 1), x = (at["x"]?.double ?? 0) * k, y = (at["y"]?.double ?? 0) * k
         let r = try await run("computer", ["action": "drag", "coordinate": [.double(x + 100), .double(y)], "to_coordinate": [.double(x - 100), .double(y)]])
         XCTAssertTrue(r.text.contains("the strip scrolled to"), r.text)
+    }
+
+    func testDrawnMenuWithAnUnseenFieldOpensAndTakesAChoice() async throws {
+        try await open("menus")
+        let t = try await run("read_page", [:]).text
+        XCTAssertTrue(t.contains(#"combobox "State" ["#) && t.contains(#"value="Delhi" expanded=false"#), t)
+        XCTAssertTrue(t.contains(#"combobox "Colour" ["#), t)
+        XCTAssertFalse(t.contains("Dealer"), "a menu inside a hidden part is not shown: \(t)")
+        let opened = try await run("computer", ["action": "left_click", "ref": .string(try ref(#"combobox "State""#, t))])
+        let choice = try ref(#"option "Karnataka""#, opened.text)
+        _ = try await run("computer", ["action": "left_click", "ref": .string(choice)])
+        let price = try await js("price.textContent")
+        XCTAssertTrue(price.contains("Price in Karnataka: 90"), price)
+    }
+
+    func testNumberGoesInOnlyAfterTheCardAndIsNeverShownToTheModel() async throws {
+        try await open("signin")
+        var saved = "9812345670"
+        executor.savedPhone = { saved }
+        executor.savePhone = { saved = $0 }
+        let t = try await run("read_page", [:]).text
+        let field = try ref(#"textbox "Mobile number""#, t), other = try ref(#"textbox "Name""#, t)
+
+        async let refused = run("fill_phone", ["ref": .string(field)])
+        try await eventually("card") { self.permissions.card != nil }
+        permissions.answer(.deny)
+        let no = try await refused
+        XCTAssertTrue(no.isError)
+        let empty = try await js("mobile.value")
+        XCTAssertEqual(empty, "\"\"")
+
+        async let allowed = run("fill_phone", ["ref": .string(field)])
+        try await eventually("card") { self.permissions.card != nil }
+        guard case .phone(let host, "9812345670")? = permissions.card?.kind else { return XCTFail("wrong card") }
+        XCTAssertEqual(host, "fixture.test")
+        permissions.answer(.number("98765 43210"))
+        let yes = try await allowed
+        XCTAssertFalse(yes.isError, yes.text)
+        let typed = try await js("mobile.value")
+        XCTAssertEqual(typed, #""9876543210""#)
+        XCTAssertEqual(saved, "9876543210")
+        let all = try await run("read_page", ["filter": "all"]).text
+        XCTAssertFalse((yes.text + all).contains("98765"), all)
+        XCTAssertTrue(all.contains("We will text (the user's number)"), all)
+
+        let cards = permissions.cardsShown
+        let bad = try await run("fill_phone", ["ref": .string(other)])
+        XCTAssertEqual(permissions.cardsShown, cards, "no card for a field that does not ask for a number")
+        XCTAssertTrue(bad.text.contains("does not look like a phone number field"), bad.text)
+    }
+
+    func testTheUserEntersTheCodeAndTheTaskGoesOn() async throws {
+        try await open("signin")
+        _ = try await click(#"button "Continue""#)
+        let t = try await run("read_page", [:]).text
+        async let waiting = run("wait_for_code", ["ref": .string(try ref(#"textbox "Digit""#, t))])
+        try await eventually("card") { self.permissions.card != nil }
+        let kinds = try await js("[...code.querySelectorAll('input')].map(i => i.autocomplete).join()")
+        XCTAssertEqual(kinds, #""one-time-code,one-time-code,one-time-code,one-time-code""#)
+        _ = try await js("[...code.querySelectorAll('input')].map((i, n) => { i.value = String(n + 5); i.dispatchEvent(new Event('input', {bubbles: true})); return 1 }).length")
+        let r = try await waiting
+        XCTAssertFalse(r.isError, r.text)
+        XCTAssertNil(permissions.card)
+        XCTAssertFalse(r.text.contains("5678"), r.text)
+        let after = try await run("get_page_text", [:]).text
+        XCTAssertTrue(after.contains("Welcome"), after)
+    }
+
+    func testCodeWaitCanBeSkippedAndRefusesOtherFields() async throws {
+        try await open("signin")
+        let t = try await run("read_page", [:]).text
+        XCTAssertFalse(t.contains("Digit"))
+        let button = try await run("wait_for_code", ["ref": .string(try ref(#"button "Continue""#, t))])
+        XCTAssertTrue(button.text.contains("is not a code field"), button.text)
+        _ = try await click(#"button "Continue""#)
+        let digit = try ref(#"textbox "Digit""#, try await run("read_page", [:]).text)
+        async let waiting = run("wait_for_code", ["ref": .string(digit)])
+        try await eventually("card") { self.permissions.card != nil }
+        permissions.answer(.deny)
+        let r = try await waiting
+        XCTAssertTrue(r.isError)
+    }
+
+    func testPlaceWords() {
+        XCTAssertEqual(Place.words(["Koramangala", "Bengaluru", "Bengaluru", nil, "560034", ""]), "Koramangala, Bengaluru, 560034")
+        XCTAssertNil(Place.words([nil]))
+        XCTAssertTrue(SystemPrompt.context(device: "iPhone", viewport: .zero, mode: .ask, tabs: "none", place: "Alkapuri, Vadodara").contains("The user is near: Alkapuri, Vadodara"))
+    }
+
+    func testAMovingPageIsReadyAndAWaitEndsWhenTheResultsAreThere() async throws {
+        try await open("busy")
+        var began = Date()
+        _ = try await click(#"button "Load results""#)
+        XCTAssertLessThan(Date().timeIntervalSince(began), 4, "a slideshow must not cost the whole time limit")
+        began = Date()
+        let r = try await run("computer", ["action": "wait", "duration": 10])
+        XCTAssertTrue(r.text.contains("new content came"), r.text)
+        XCTAssertLessThan(Date().timeIntervalSince(began), 7)
+    }
+
+    func testOnlyPlainPressesGoWithoutASecondOpinion() async throws {
+        try await open("busy")
+        let t = try await tree()
+        for (label, plain) in [("Read the whole story", true), ("Red", true), ("Back to top", false), ("Place order", false), ("Load results", false)] {
+            let c = try await bridge.call("pressContext", [try ref("\"\(label)", t)])
+            XCTAssertEqual(c["plain"]?.bool, plain, label)
+        }
     }
 
     func testARedrawnListIsNotNews() async throws {

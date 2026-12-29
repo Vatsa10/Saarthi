@@ -8,12 +8,14 @@ struct Card: Identifiable {
         case risk(Risk, host: String)
         case plan(domains: [String], steps: [String])
         case checkIn(title: String, message: String)
+        case phone(host: String, saved: String)
+        case code(host: String)
     }
     let id = UUID()
     var kind: Kind
 }
 
-enum Answer: Equatable { case once, always, deny, approve, reject(String) }
+enum Answer: Equatable { case once, always, deny, approve, reject(String), number(String) }
 
 /// Site grants and the approval cards. The loop waits on `ask`; the page cannot reach any of this.
 @MainActor @Observable
@@ -97,6 +99,16 @@ final class PermissionManager {
 
     func checkIn(title: String, message: String) async -> Bool { await ask(.checkIn(title: title, message: message)) == .approve }
 
+    /// The number the user lets this site have; nil is a no. Asked every time.
+    func phone(host: String, saved: String) async -> String? {
+        guard case .number(let n) = await ask(.phone(host: host, saved: saved)) else { return nil }
+        let digits = n.filter { $0.isASCII && $0.isNumber }
+        return (7...15).contains(digits.count) ? digits : nil
+    }
+
+    /// Waits while the user puts a code into the page. The caller answers with approve when it is in.
+    func code(host: String) async -> Bool { await ask(.code(host: host), within: 180) == .approve }
+
     func answer(_ a: Answer) {
         if card != nil { card = nil; onCard(false) }
         let c = continuation
@@ -111,7 +123,7 @@ final class PermissionManager {
     }
     var standingHosts: [String] { alwaysHosts.union(scriptHosts).sorted() }
 
-    private func ask(_ kind: Card.Kind) async -> Answer {
+    private func ask(_ kind: Card.Kind, within: Double? = nil) async -> Answer {
         unanswered = false
         if Task.isCancelled { return .deny }
         return await withTaskCancellationHandler {
@@ -123,7 +135,7 @@ final class PermissionManager {
                 let asked = Card(kind: kind)
                 card = asked
                 onCard(true)
-                let limit = answerWithin
+                let limit = max(within ?? 0, answerWithin)
                 Task { [weak self] in
                     try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
                     guard let self, self.card?.id == asked.id else { return }

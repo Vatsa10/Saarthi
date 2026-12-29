@@ -269,7 +269,9 @@ final class AgentLoop {
         func close(_ status: TaskRun.Status, _ why: String) {
             closing = status
             note(why)
-            chat.conversation.appendUserText("<system-reminder>\(why). No more tools can run. Give the user the best final answer now from what you have seen and noted. Say which parts are missing or not checked. Do not guess.</system-reminder>")
+            // The pages behind them may have left the context long ago.
+            let notes = chat.notes.map { "- \($0.title): \($0.content)\($0.url.map { " (\($0))" } ?? "")" }.joined(separator: "\n")
+            chat.conversation.appendUserText("<system-reminder>\(why). No more tools can run. Give the user the best final answer now from what you have seen and noted. Say which parts are missing or not checked. Do not guess.\(notes.isEmpty ? "" : "\nYour saved notes:\n" + notes)</system-reminder>")
         }
         var budgetEnd = config.tokenBudget()
         var repeats = LoopGuard()
@@ -502,6 +504,8 @@ enum ToolLabel {
         case "read_page": return "Read page"
         case "get_page_text": return "Read text"
         case "find": return "Looked for \"\(i["query"]?.string ?? "")\""
+        case "fill_phone": return "Filled in your number"
+        case "wait_for_code": return "Waited for your code"
         case "form_input": return first.isEmpty ? "Filled a field" : "Filled \(first)"
         case "todo_write": return "Updated the list"
         case "note_save": return "Saved note \(first)"

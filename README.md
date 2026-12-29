@@ -7,6 +7,8 @@ It has two modes, and each chat keeps the one it started with:
 - **Browser**: Saarthi works on web pages in its own tabs. Needs nothing else.
 - **Hands**: Saarthi works in the real Safari and Chrome of the iPhone, and in other apps you allow. Needs a second app and a Mac; see [Hands mode](#hands-mode).
 
+In Browser mode it also helps with everyday orders. It knows your area (iOS asks you first), so "order milk" starts near you. When a site signs in by phone number, Saarthi asks you, fills in your number, and waits while you tap the code that iOS shows above the keyboard. It never reads the code. Payment is always yours to make.
+
 A personal project, not an Anthropic product.
 
 ## How it maps to Claude in Chrome
