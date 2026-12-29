@@ -7,6 +7,8 @@ struct AgentPanel: View {
     @State private var draft = ""
     @State private var showHistory = false
     @FocusState private var typing: Bool
+    @State private var voice = Voice()
+    @State private var opened: URL?
 
     private var loop: AgentLoop { app.loop }
 
@@ -14,6 +16,7 @@ struct AgentPanel: View {
         VStack(spacing: 0) {
             handle
             if loop.isActive { statusLine }
+            if let p = voice.problem { Text(p).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.bottom, 6) }
             if expanded {
                 header
                 ProgressSection(todo: loop.chat.todo, notes: loop.chat.notes).padding(.horizontal, 16)
@@ -84,12 +87,16 @@ struct AgentPanel: View {
         HStack(spacing: 10) {
             Circle().fill(loop.state == .running ? Color.agent : loop.state == .paused ? .yellow : Color(.tertiaryLabel))
                 .frame(width: 8, height: 8).accessibilityHidden(true)
-            TextField(loop.isActive ? "Working…" : "What should Saarthi do?", text: $draft, axis: .vertical)
+            TextField(loop.isActive ? "Working…" : voice.listening ? "Listening…" : "What should Saarthi do?", text: $draft, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($typing)
                 .accessibilityLabel("Message")
             if loop.isActive {
                 round("stop.fill", "Stop") { loop.stop() }
+            } else if voice.listening {
+                round("waveform", "Stop listening") { voice.stop() }
+            } else if draft.isEmpty {
+                round("mic.fill", "Speak", action: listen)
             } else {
                 round("arrow.up", "Send", action: send).disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -103,6 +110,21 @@ struct AgentPanel: View {
             .buttonStyle(.borderedProminent).buttonBorderShape(.circle).accessibilityLabel(label)
     }
 
+    private func listen() {
+        typing = false
+        opened = nil
+        Task {
+            await voice.start(onText: { text in
+                draft = text
+                if opened == nil, !loop.isActive, let u = SpokenText.earlySite(text) { opened = u; app.tabs.selected.load(u) }
+            }, onEnd: { text in
+                draft = text
+                // "Go back" and the like are done at once. A task waits for Send, because words can be misheard.
+                if !loop.isActive, LocalCommand(text) != nil { send() }
+            })
+        }
+    }
+
     private func startIfAsked() {
         guard StartTaskIntent.pending else { return }
         StartTaskIntent.pending = false
@@ -112,7 +134,7 @@ struct AgentPanel: View {
 
     private func send() {
         app.send(draft)
-        if app.settings.hasKey { draft = "" }
+        if app.settings.hasKey || LocalCommand(draft) != nil { draft = "" }
         typing = false
     }
 }

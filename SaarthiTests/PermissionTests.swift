@@ -115,4 +115,14 @@ final class PermissionTests: XCTestCase {
         p.answer(.deny)
         _ = await script
     }
+
+    func testSpokenText() {
+        for (said, clean) in [("Um, okay, can you find a train to Pune?", "Find a train to Pune?"), ("so what is this page", "What is this page"), ("Okay", ""), ("Umbrella prices", "Umbrella prices"),
+                              ("पुणे का मौसम बताओ", "पुणे का मौसम बताओ")] {
+            XCTAssertEqual(SpokenText.clean(said), clean)
+        }
+        XCTAssertEqual(SpokenText.earlySite("Okay, open example.com and tell me")?.host(), "example.com")
+        XCTAssertEqual(SpokenText.earlySite("go to news.example.org then")?.host(), "news.example.org")
+        for s in ["open example.com", "open the settings page", "tell me about example.com please", "go to the"] { XCTAssertNil(SpokenText.earlySite(s), s) }
+    }
 }

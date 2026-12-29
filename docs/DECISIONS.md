@@ -51,3 +51,4 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Fallback model.** After one retry of an overloaded or rate-limited request, Sonnet falls back to Haiku, and Opus and Haiku to Sonnet, until `retry-after` has passed (60 seconds when it is missing). Network errors do not switch models.
 - **Ninety seconds.** Every question, in the app too, counts as no after 90 seconds. The model is told that nobody answered, not that the user refused.
 - **Notifications are off until turned on in Settings**, so that iOS asks for its permission only when the user wants them. Plans and scripts have no Allow button there, because they have to be read first.
+- **Voice.** Recognition runs on the phone when the language allows it. A spoken task waits in the message field for Send; only whole commands such as "go back" run at once, and only opening a named site starts before the sentence ends.

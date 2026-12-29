@@ -26,6 +26,8 @@ targets:
         CFBundleDisplayName: Saarthi
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: Saarthi listens while you dictate a task. Nothing is recorded.
+        NSSpeechRecognitionUsageDescription: Saarthi turns what you say into text. If this iPhone cannot do that itself, Apple's servers do it.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true

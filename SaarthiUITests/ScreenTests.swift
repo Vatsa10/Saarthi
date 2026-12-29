@@ -33,6 +33,7 @@ final class ScreenTests: XCTestCase {
 
     func testPanelAndAutoConfirmation() throws {
         try launch()
+        wait(app.buttons["Speak"])
         shot("panel-collapsed")
         app.buttons["Expand chat"].tap()
         wait(app.buttons["New chat"])
@@ -105,7 +106,7 @@ final class ScreenTests: XCTestCase {
         wait(app.buttons["Continue"])
         shot("budget-card")
         app.buttons["Stop"].firstMatch.tap()
-        wait(app.buttons["Send"])
+        wait(app.buttons["Speak"])
     }
 
     func testBackgroundPauseAndReturn() throws {
