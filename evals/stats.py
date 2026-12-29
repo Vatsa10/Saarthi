@@ -24,6 +24,8 @@ def profile(rows):
                 k = {"wait": "asked wait", "screenshot": "screenshot", "zoom": "screenshot"}.get(e["input"].get("action"), "rest of tools")
                 parts[k] = parts.get(k, 0) + own
     parts["outside calls"] = total * 1000 - sum(parts.values())
+    if rows and all(r.get("app_seconds") for r in rows):
+        print("  %d s in the app, without the recorder's closing work" % sum(r["app_seconds"] for r in rows))
     print("  %d s, %d steps, %.2f s/step: " % (total, steps, total / max(steps, 1)) +
           ", ".join("%s %d s (%d%%)" % (k, v / 1000, 100 * v / 1000 / max(total, 1)) for k, v in sorted(parts.items(), key=lambda p: -p[1])))
 

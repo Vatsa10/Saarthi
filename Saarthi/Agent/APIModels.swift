@@ -170,6 +170,8 @@ enum APIError: Error, Equatable {
 enum RequestBuilder {
     /// Set by debug runs that compare settings; nil leaves the choice to the API.
     static var effort: String?
+    /// Debug runs set this with -oneCall 1, to compare one tool call in each reply with several.
+    static var oneCall = false
 
     static func body(model: String, system: String, tools: [JSONValue], messages: [Message], answerOnly: Bool = false) -> JSONValue {
         let ephemeral: JSONValue = ["type": "ephemeral"]
@@ -189,6 +191,7 @@ enum RequestBuilder {
             "tools": .array(tools),
             "messages": .array(out)
         ]
+        if oneCall, !answerOnly { b["tool_choice"] = ["type": "auto", "disable_parallel_tool_use": true] }
         if let effort { b["output_config"] = ["effort": .string(effort)] }
         return b
     }

@@ -201,6 +201,17 @@ final class AgentLoopTests: XCTestCase {
         assertValid()
     }
 
+    func testASilentStreamIsAskedAgain() async throws {
+        StubProtocol.reset([SSE.message([SSE.text("par")], stop: nil), end])
+        StubProtocol.stallFirst = true
+        let client = AnthropicClient(protocolClasses: [StubProtocol.self], silence: 1, sleep: { _ in }) { .init(baseURL: URL(string: "https://api.test")!, apiKey: "k") }
+        let began = Date()
+        let r = try await client.stream(["model": "m"])
+        XCTAssertEqual(StubProtocol.requests.count, 2)
+        XCTAssertEqual(r.stopReason, "end_turn")
+        XCTAssertLessThan(Date().timeIntervalSince(began), 10)
+    }
+
     func testRejectedKeyEndsTheRunAndOpensSettings() async {
         make(.ask, [.init(status: 401, body: "{}")])
         var opened = false

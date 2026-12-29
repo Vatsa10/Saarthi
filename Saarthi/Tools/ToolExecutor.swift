@@ -441,6 +441,17 @@ final class ToolExecutor: ToolRunning {
         }
     }
 
+    /// A page that changes its own address, as filters do, still shows the old list until the new one has come. Waits a little for that.
+    private func fresh(_ t: BrowserTab, _ bridge: PageBridge, since url: URL?, doc: String?, length: Int?) async throws {
+        let plain = { (u: URL?) in u?.absoluteString.prefix { $0 != "#" } }
+        guard let length, let doc, !t.webView.isLoading, plain(t.webView.url) != plain(url) else { return }
+        for _ in 0..<12 {
+            guard let q = try? await bridge.call("quietMs"), q["doc"]?.string == doc else { return }
+            if abs((q["chars"]?.int ?? length) - length) >= 40 { return try await settle(t) }
+            try await pause(0.2)
+        }
+    }
+
     /// The page the tab shows now, to tell it from the next one.
     private func document(_ t: BrowserTab) async -> String { (try? await PageBridge(webView: t.webView).call("state"))?["doc"]?.string ?? "" }
 
@@ -480,6 +491,7 @@ final class ToolExecutor: ToolRunning {
     /// Runs the action, waits for the page to settle and says what changed.
     private func act(_ t: BrowserTab, _ bridge: PageBridge, approved: Bool = false, skip: String? = nil, _ action: () async throws -> Void) async throws -> String {
         let before = try? await bridge.call("state")
+        let length = (try? await bridge.call("quietMs"))?["chars"]?.int
         let urlBefore = t.webView.url
         _ = t.takeNotes()
         _ = tabs.takePopupNote()
@@ -492,6 +504,7 @@ final class ToolExecutor: ToolRunning {
         }
         try await pause(0.4)
         try await settle(t, leaving: before?["doc"]?.string)
+        try await fresh(t, bridge, since: urlBefore, doc: before?["doc"]?.string, length: length)
         let after = try? await bridge.call("state")
         var out: [String] = []
         if t.webView.url != urlBefore { out.append("URL changed to \(t.webView.url?.absoluteString ?? "about:blank")") }

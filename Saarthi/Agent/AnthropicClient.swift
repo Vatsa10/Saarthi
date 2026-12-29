@@ -8,9 +8,10 @@ final class AnthropicClient {
     private let session: URLSession
     private let endpoint: () -> Endpoint
     private let sleep: (Double) async throws -> Void
+    private let silence: Double
     private static let log = Logger(subsystem: "Saarthi", category: "api")
 
-    init(protocolClasses: [AnyClass]? = nil,
+    init(protocolClasses: [AnyClass]? = nil, silence: Double = 25,
          sleep: @escaping (Double) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
          endpoint: @escaping () -> Endpoint) {
         let c = URLSessionConfiguration.ephemeral
@@ -23,6 +24,7 @@ final class AnthropicClient {
         if let protocolClasses { c.protocolClasses = protocolClasses }
         session = URLSession(configuration: c)
         self.sleep = sleep
+        self.silence = silence
         self.endpoint = endpoint
     }
 
@@ -30,9 +32,14 @@ final class AnthropicClient {
     /// `onText` receives the whole text so far; it restarts from empty when an attempt is retried.
     @MainActor
     func stream(_ body: JSONValue, retries: Int = 4, overloadRetries: Int? = nil, beforeAttempt: () async throws -> Void = {}, onText: (String) -> Void = { _ in }) async throws -> APIResponse {
-        try await retrying(retries, overloadRetries, beforeAttempt: beforeAttempt) {
+        var tried = false
+        return try await retrying(retries, overloadRetries, beforeAttempt: beforeAttempt) {
             onText("")
-            let (bytes, response) = try await self.session.bytes(for: self.request(body))
+            var request = self.request(body)
+            // A stream that goes silent early is dropped and asked again. Only the first try is this short, in case the reply is just slow.
+            if !tried { request.timeoutInterval = self.silence }
+            tried = true
+            let (bytes, response) = try await self.session.bytes(for: request)
             var parser = SSEParser(), acc = ResponseAccumulator(), line = Data(), text = ""
             if let http = response as? HTTPURLResponse, http.statusCode != 200 {
                 for try await b in bytes { line.append(b) }

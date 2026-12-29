@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Films</title></head>
+<body><h1>Films</h1><button id="b">Apply comedy</button><ul id="list"><li>The Old Drama, a long sad story about the sea</li><li>Another Drama</li></ul>
+<script>
+b.onclick = () => { history.pushState({}, '', '?genre=comedy');
+  setTimeout(() => { list.innerHTML = '<li>Funny One</li>'; }, 1500); };
+</script></body></html>

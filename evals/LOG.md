@@ -91,3 +91,27 @@ multi_constraint and lookalike were not run with one action per reply on the sam
 - c1 again: fails after 29 steps and 1.38M tokens, most of them read from the cache (0.55 dollars). It reads the list and opens spec pages one after another.
 - s2, w1 and g3 were skipped: their sites had 8 runs today.
 - The session limit was passed by 436,000 tokens in this last task. Live runs stopped.
+
+## Phase 4: speed profile before the cuts (ab2af47 build, 28 dev tasks)
+
+982 seconds, 161 steps, 6.10 seconds a step:
+
+| Part | Seconds | Share |
+|---|---|---|
+| waiting for the model | 449 | 45% |
+| tools: loading, settling, second opinion, clicking | 327 | 33% |
+| outside the tools and the model, mostly the recorder's own screenshots | 127 | 12% |
+| waits the agent asked for | 72 | 7% |
+| screenshots the agent asked for | 4 | under 1% |
+
+That build did not record settling and the second opinion apart; later builds do (`python3 evals/stats.py <run>`). Part of any gain comes from the recorder, which now takes its screenshots in the background, and a user never saw that cost. Report it apart from the gains in the app.
+
+Cuts made since: no second opinion for a press that can only choose or open a page; the flash runs beside the second opinion; settling ends early when the text is there and the page is quiet; an asked wait ends when new text has come.
+
+## Phase 4: second judge
+
+claude-opus-5-6 graded 20 saved runs again (10 passed, 10 not): it agrees with claude-sonnet-5-6 on 17. The other three (a4-who, c2-tv, e2-scroll) are fails that Opus passes, so Sonnet is the stricter judge and stays. No stored pass became a fail. `python3 evals/judge_agreement.py`.
+
+## Phase 4: second-site hard set (d7e823e)
+
+11 of 13 runs, all three repeats of l5 among them. d5: the title of one story was given with its tag. p5: the list was read after a filter had changed the address and before the new list had come; clicks now wait for that (test `testAFilterThatChangesTheAddressFirstIsWaitedFor`). c3 passes on DOAB. c1 failed again (35 steps, 1.6M tokens): it gave a phone from 2025 as one from 2026.

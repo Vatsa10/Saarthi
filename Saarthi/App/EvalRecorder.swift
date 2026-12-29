@@ -49,6 +49,7 @@ final class EvalRecorder {
             see()
         }
         loop.onEvent = { [weak self] in await self?.record($0) }
+        let began = Date()
         if d.bool(forKey: "evalHands") {
             // The runner still has to approve the pairing, and iOS the notifications and the microphone.
             app.settings.handsAccepted = true
@@ -61,7 +62,8 @@ final class EvalRecorder {
             app.start(prompt)
         }
         await loop.finished()
-        await finish()
+        let took = Date().timeIntervalSince(began)
+        await finish(took)
     }
 
     private func see() {
@@ -104,7 +106,8 @@ final class EvalRecorder {
         try? data.write(to: folder.appending(path: name))
     }
 
-    private func finish() async {
+    /// `took` is what a user waits for: the recorder's own closing work comes after it.
+    private func finish(_ took: Double) async {
         see()
         await pending?.value
         await shot("final.jpg")
@@ -119,6 +122,7 @@ final class EvalRecorder {
             "notes": .array((run?.notes ?? []).map { ["title": .string($0.title), "content": .string($0.content), "url": .string($0.url ?? "")] }),
             "visitedURLs": .array(visited.map(JSONValue.string)),
             "steps": .int(loop.steps),
+            "appSeconds": .double((took * 10).rounded() / 10),
             "usage": Self.json(run?.usage ?? Usage()),
             "smallUsage": Self.json(run?.smallUsage ?? Usage()),
             "modelCalls": .int(loop.metrics.modelCalls),

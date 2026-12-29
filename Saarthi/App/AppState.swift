@@ -52,6 +52,7 @@ final class AppState {
         ContextManager.summariseAbove = debugInt("summariseAt") ?? ContextManager.limits.summarise
         #if DEBUG
         RequestBuilder.effort = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["effort"] as? String
+        RequestBuilder.oneCall = debugInt("oneCall") == 1
         #endif
     }
 

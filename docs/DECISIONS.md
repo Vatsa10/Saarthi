@@ -122,3 +122,7 @@ Found with the hard set.
 - **No second opinion for plain presses**: checkboxes, radio buttons, options, tabs, comboboxes, and links that only load another address. The rules and the check of every navigation still cover them. All other presses are judged as before.
 - **Settling**: a new page counts as ready once its text is there and quiet, even while images load; a page that moves all the time counts once its text stays the same for a second.
 - **c3** moved from Springer Link, which refused every search, to the DOAB directory.
+
+## Limits for the night of 2026-12-29
+
+The user raised the token limits: stop and report at 50M, and never past 60M. The limits per site stay as they are.

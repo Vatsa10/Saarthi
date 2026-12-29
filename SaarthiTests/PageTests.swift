@@ -903,6 +903,14 @@ final class PageTests: XCTestCase {
         }
     }
 
+    func testAFilterThatChangesTheAddressFirstIsWaitedFor() async throws {
+        try await open("filter")
+        let r = try await click(#"button "Apply comedy""#)
+        XCTAssertTrue(r.text.contains("URL changed"), r.text)
+        let t = try await run("get_page_text", [:]).text
+        XCTAssertTrue(t.contains("Funny One") && !t.contains("Old Drama"), t)
+    }
+
     func testARedrawnListIsNotNews() async throws {
         try await open("components")
         let t = try await run("read_page", ["filter": "all"]).text

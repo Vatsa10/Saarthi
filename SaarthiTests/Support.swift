@@ -9,8 +9,10 @@ final class StubProtocol: URLProtocol {
     static var requests: [JSONValue] = []
     /// Leaves the last reply open, as if the model were still writing.
     static var hang = false
+    /// Leaves the first reply open and answers the next request.
+    static var stallFirst = false
 
-    static func reset(_ r: [Reply]) { replies = r; requests = []; hang = false }
+    static func reset(_ r: [Reply]) { replies = r; requests = []; hang = false; stallFirst = false }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -26,6 +28,7 @@ final class StubProtocol: URLProtocol {
         let r = Self.replies.isEmpty ? Reply(status: 400, body: #"{"error":{"type":"invalid_request_error","message":"no reply left"}}"#) : Self.replies.removeFirst()
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: r.status, httpVersion: nil, headerFields: r.headers)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(r.body.utf8))
+        if Self.stallFirst { Self.stallFirst = false; return }
         if !(Self.hang && Self.replies.isEmpty) { client?.urlProtocolDidFinishLoading(self) }
     }
 }
