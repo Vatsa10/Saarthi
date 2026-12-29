@@ -12,7 +12,7 @@ struct FindTool {
     let onUsage: (Usage) -> Void
 
     func find(_ query: String, bridge: PageBridge, retries: Int) async throws -> String {
-        let page = try await bridge.call("readPage", [["filter": "all", "depth": 100, "maxChars": 400_000] as [String: Any]])
+        let page = try await bridge.call("readPage", [["filter": "all", "depth": 100, "maxChars": 400_000, "quiet": true] as [String: Any]])
         guard let tree = page["tree"]?.string else { throw PageBridge.Failure(message: page["error"]?.string ?? "the page could not be read") }
         // Thinking is off: with 1024 output tokens it could use the whole reply.
         let body = RequestBuilder.plain(model: Self.model, system: Self.system, user: "\(query)\n\n<page>\n\(tree)\n</page>", maxTokens: 1024, thinking: false)

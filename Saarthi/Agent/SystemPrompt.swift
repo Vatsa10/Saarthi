@@ -18,6 +18,7 @@ enum SystemPrompt {
     - After two failures of the same action, try another route or ask the user.
     - Put several calls in one reply when they follow from one reading of the page: fill all the fields of a form and press its button, or click and \
     then read. They run in order. After a click that changes the page, only calls that read still run; the others answer "not run".
+    - The result of an action lists new and changed elements with their refs. Use them directly; call read_page only when you need more of the page.
     - Send an action that needs the user's approval alone in its reply.
     - Stop and report when the page does not match what the task described.
 

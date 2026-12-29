@@ -435,4 +435,15 @@ final class PageTests: XCTestCase {
         XCTAssertFalse(PageTrust.unknown.permits(fill))
         XCTAssertTrue(PageTrust.unknown.permits(c("read_page")))
     }
+
+    func testActionReturnsWhatIsNewOnThePage() async throws {
+        try await open("reveal")
+        let r = try await click("Show options")
+        for part in ["Hide options", "heading \"Options\"", "button \"Window seat\" [ref_"] { XCTAssertTrue(r.text.contains(part), r.text) }
+        XCTAssertFalse(r.text.contains("Stay as is"), "unchanged elements are not repeated: " + r.text)
+        let ref = String(try XCTUnwrap(r.text.firstMatch(of: /Window seat" \[(ref_\d+)\]/)).output.1)
+        let next = try await run("computer", ["action": "left_click", "ref": .string(ref)])
+        XCTAssertFalse(next.isError, next.text)
+        XCTAssertFalse(next.text.contains("page after action"), "nothing new with a ref: " + next.text)
+    }
 }

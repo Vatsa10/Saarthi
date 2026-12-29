@@ -292,7 +292,7 @@ final class ToolExecutor: ToolRunning {
     }
 
     /// Runs the action, waits for the page to settle and says what changed.
-    private func act(_ t: BrowserTab, _ bridge: PageBridge, approved: Bool = false, _ action: () async throws -> Void) async throws -> String {
+    private func act(_ t: BrowserTab, _ bridge: PageBridge, approved: Bool = false, skip: String? = nil, _ action: () async throws -> Void) async throws -> String {
         let before = try? await bridge.call("state")
         let urlBefore = t.webView.url
         _ = t.takeNotes()
@@ -318,7 +318,16 @@ final class ToolExecutor: ToolRunning {
             moved = true
             out.append(p)
         }
-        return out.isEmpty ? "nothing visible changed" : out.joined(separator: "; ")
+        if out.isEmpty { return "nothing visible changed" }
+        return out.joined(separator: "; ") + (await pageAfter(skip: skip))
+    }
+
+    /// What is new on the page, so that the model can often go on without reading it again.
+    private func pageAfter(skip: String?) async -> String {
+        guard let t = tabs.agentActiveID.flatMap(tabs.tab), t.loadError == nil, permissions.isOpen(t.host),
+              let text = (try? await PageBridge(webView: t.webView).call("changes", [3000, skip ?? ""]))?["text"]?.string, !text.isEmpty else { return "" }
+        markRead(t)
+        return "\npage after action, new or changed:\n" + text
     }
 
     private func flash(_ bridge: PageBridge, _ target: Any) async throws {
@@ -370,7 +379,7 @@ final class ToolExecutor: ToolRunning {
         let any: Any = value.bool ?? value.string ?? value.text
         try await flash(bridge, ref)
         var r: JSONValue = .null
-        let receipt = try await act(t, bridge) { r = try await self.guarded(t, nil) { try await bridge.call("formInput", [ref, any, $0]) } }
+        let receipt = try await act(t, bridge, skip: ref) { r = try await self.guarded(t, nil) { try await bridge.call("formInput", [ref, any, $0]) } }
         return "\(d["role"]?.string ?? "field") \"\(d["name"]?.string ?? "")\" is now \"\(r["value"]?.string ?? "")\"; \(receipt)"
     }
 

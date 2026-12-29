@@ -50,6 +50,9 @@ final class PermissionManager {
         mode == .auto || host == autoApproveHost || alwaysHosts.contains(host) || taskHosts.contains(host) || planHosts.contains(host)
     }
 
+    /// Whether the site may be used without asking. A nil host is a blank tab.
+    func isOpen(_ host: String?) -> Bool { host.map(isGranted) ?? true }
+
     /// `action` completes "Saarthi wants to …", for example "read example.com". A nil host is a blank tab.
     func allow(host: String?, action: String) async -> Bool {
         guard let host, !isGranted(host) else { return true }

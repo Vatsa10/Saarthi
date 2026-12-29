@@ -370,6 +370,25 @@
     } catch (e) { return JSON.stringify({ ok: false, error: String(e) }); }
   };
 
+  // Lines the model has already been given, to tell what is new after an action.
+  const given = new Set();
+  function changes(maxChars, skipRef) {
+    findLayers();
+    const out = [];
+    let size = 0, more = 0;
+    (function walk(list) {
+      for (const n of list) {
+        const m = / \[(ref_\d+)\]/.exec(n.line);
+        if ((m || n.line.startsWith('heading ')) && !given.has(n.line)) {
+          if (size + n.line.length < maxChars) { size += n.line.length + 1; given.add(n.line); if (!m || m[1] !== skipRef) out.push(n.line); } else more++;
+        }
+        walk(n.kids);
+      }
+    })(document.body ? build(document.body, false, false) : []);
+    if (more) out.push('(' + more + ' more; use read_page or find)');
+    return { ok: true, text: out.join('\n') };
+  }
+
   function readPage(opts) {
     const { filter = 'interactive', depth = 15, refId = null, maxChars = 20000 } = opts || {};
     let nodes;
@@ -396,6 +415,7 @@
       const total = tree.length;
       tree = tree.slice(0, tree.lastIndexOf('\n', maxChars)) + '\n(cut at ' + maxChars + ' of ' + total + ' characters; for the rest use find, a ref_id, or a larger max_chars)';
     }
+    if (!opts.quiet) for (const l of tree.split('\n')) given.add(l.trim());
     return { ok: true, tree };
   }
 
@@ -764,6 +784,7 @@
 
   Object.assign(NS, {
     readPage: json(readPage),
+    changes: json(changes),
     click: json(click),
     typeText: json(typeText),
     formInput: json(formInput),
