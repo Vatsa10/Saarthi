@@ -151,6 +151,8 @@ enum APIError: Error, Equatable {
     /// Earlier thinking no longer matches the conversation; drop it and retry.
     case staleThinking
     case transient(String)
+    /// The model has no capacity right now, or the rate limit is reached. Seconds from `retry-after`, when given.
+    case overloaded(String, retryAfter: Double? = nil)
 
     var message: String {
         switch self {
@@ -158,7 +160,7 @@ enum APIError: Error, Equatable {
         case .badRequest(let m): return m
         case .contextTooLong: return "The conversation is too long for the model."
         case .staleThinking: return "The saved conversation no longer matches the model's earlier reasoning."
-        case .transient(let m): return m
+        case .transient(let m), .overloaded(let m, _): return m
         }
     }
 }

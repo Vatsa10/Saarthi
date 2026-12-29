@@ -6,6 +6,9 @@ import Security
 final class Settings {
     static let models = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
 
+    /// Answers when `model` has no capacity.
+    static func fallback(for model: String) -> String { model == "claude-opus-5-6" ? "claude-sonnet-5-6" : model == "claude-haiku-5-5" ? "claude-sonnet-5-6" : "claude-haiku-5-5" }
+
     var model: String { didSet { defaults.set(model, forKey: "model") } }
     var allowJavaScript: Bool { didSet { defaults.set(allowJavaScript, forKey: "allowJavaScript") } }
     /// Tokens per user message; 0 is unlimited.

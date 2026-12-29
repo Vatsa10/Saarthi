@@ -8,6 +8,8 @@ final class AgentLoop {
 
     struct Config {
         var model: () -> String
+        /// Another model for the steps in which `model` has no capacity.
+        var fallback: () -> String? = { nil }
         var tokenBudget: () -> Int
         var javascript: () -> Bool
         /// The app's facts for the newest user message.
@@ -41,6 +43,7 @@ final class AgentLoop {
     @ObservationIgnored private let config: Config
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var background = false
+    @ObservationIgnored private var fallbackUntil = Date.distantPast
     @ObservationIgnored private var resumers: [CheckedContinuation<Void, Never>] = []
 
     init(client: AnthropicClient, tools: ToolRunning, permissions: PermissionManager, store: ChatStore, runs: RunStore = RunStore(), config: Config) {
@@ -220,7 +223,7 @@ final class AgentLoop {
 
     /// Returns how the run ended.
     private func loop() async throws -> TaskRun.Status {
-        var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false, guardUsed = false, warned = false
+        var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false, guardUsed = false, warned = false, emptyReplies = 0
         var budgetEnd = config.tokenBudget()
         var repeats = LoopGuard()
 
@@ -295,10 +298,16 @@ final class AgentLoop {
             let asked = Date()
             sinceCheckIn += 1
             let response: APIResponse
+            let second = config.fallback(), standIn = second != nil && Date() < fallbackUntil
             do {
                 response = try await client.stream(
-                    RequestBuilder.body(model: config.model(), system: chat.system, tools: ToolCatalog.tools(javascript: chat.javascript), messages: chat.conversation.messages),
-                    retries: permissions.mode.retries, beforeAttempt: waitUntilForeground) { self.streaming = $0 }
+                    RequestBuilder.body(model: standIn ? second! : config.model(), system: chat.system, tools: ToolCatalog.tools(javascript: chat.javascript), messages: chat.conversation.messages),
+                    retries: permissions.mode.retries, overloadRetries: standIn || second == nil ? nil : 1, beforeAttempt: waitUntilForeground) { self.streaming = $0 }
+            } catch APIError.overloaded(_, let seconds) where second != nil && !standIn {
+                // Nothing of this step has run: tools start only after a whole reply.
+                fallbackUntil = Date().addingTimeInterval(min(max(seconds ?? 60, 10), 600))
+                note("The model is busy. \(second!) takes over for a moment.")
+                continue
             } catch APIError.contextTooLong where !hardCompacted {
                 hardCompacted = true
                 ContextManager.compactHard(&chat.conversation)
@@ -319,9 +328,15 @@ final class AgentLoop {
             }
             checkpoint()
 
+            if kept { emptyReplies = 0 }
+            else if ["tool_use", "pause_turn", "end_turn"].contains(response.stopReason) {
+                emptyReplies += 1
+                guard emptyReplies < 3 else { throw APIError.badRequest("The model returned an empty reply.") }
+                continue
+            }
+
             switch response.stopReason {
             case "tool_use", "pause_turn":
-                guard kept else { throw APIError.badRequest("The model returned an empty reply.") }
                 cutOffs = 0
             case "max_tokens":
                 cutOffs += 1

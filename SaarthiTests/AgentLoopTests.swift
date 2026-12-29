@@ -7,6 +7,7 @@ final class AgentLoopTests: XCTestCase {
     private var permissions: PermissionManager!
     private var loop: AgentLoop!
     private var budget = 0
+    private var fallback: String?
     private var restored: [String] = []
     private var store: ChatStore!
     private var runs: RunStore!
@@ -24,7 +25,7 @@ final class AgentLoopTests: XCTestCase {
         let client = AnthropicClient(protocolClasses: [StubProtocol.self], sleep: { _ in }) { .init(baseURL: URL(string: "https://api.test")!, apiKey: "k") }
         loop = AgentLoop(client: client, tools: tools, permissions: permissions,
                          store: store, runs: runs,
-                         config: .init(model: { "m" }, tokenBudget: { [unowned self] in budget }, javascript: { false },
+                         config: .init(model: { "m" }, fallback: { [unowned self] in fallback }, tokenBudget: { [unowned self] in budget }, javascript: { false },
                                        context: { SystemPrompt.context(device: "<ctx>", viewport: .zero, mode: .auto, tabs: "", todo: $0.todo, notes: $0.notes) },
                                        tabs: { ["https://a.test/page"] }, restoreTabs: { [unowned self] in restored = $0 }))
     }
@@ -283,6 +284,34 @@ final class AgentLoopTests: XCTestCase {
         await loop.finished()
         let sent = StubProtocol.requests.map { $0["messages"]!.text.components(separatedBy: "nearly used up").count - 1 }
         XCTAssertEqual(sent, [0, 0, 1, 1])
+        assertValid()
+    }
+
+    func testOverloadSwitchesToTheFallbackModel() async {
+        let busy = StubProtocol.Reply(status: 529, body: #"{"error":{"type":"overloaded_error","message":"Overloaded"}}"#)
+        fallback = "second"
+        make(.ask, [busy, busy, toolStep(1), end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(StubProtocol.requests.compactMap { $0["model"]?.string }, ["m", "m", "second", "second"])
+        XCTAssertEqual(tools.calls.count, 1)
+        XCTAssertNil(loop.lastError)
+        assertValid()
+    }
+
+    func testEmptyReplyIsAskedAgain() async {
+        make(.ask, [SSE.message([SSE.thinking], stop: "end_turn"), end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(StubProtocol.requests.count, 2)
+        XCTAssertEqual(StubProtocol.requests[0]["messages"], StubProtocol.requests[1]["messages"])
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        make(.ask, Array(repeating: SSE.message([], stop: "end_turn"), count: 3))
+        await loop.newChat()
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(StubProtocol.requests.count, 3)
+        XCTAssertNotNil(loop.lastError)
         assertValid()
     }
 }

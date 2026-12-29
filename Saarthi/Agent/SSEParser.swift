@@ -83,7 +83,8 @@ struct ResponseAccumulator {
         case .messageDelta(let r, let u): stopReason = r ?? stopReason; usage.merge(u)
         case .messageStop: finished = true
         case .error(let type, let message):
-            if ["overloaded_error", "api_error", "rate_limit_error", "timeout_error"].contains(type) { throw APIError.transient(message) }
+            if ["overloaded_error", "rate_limit_error"].contains(type) { throw APIError.overloaded(message) }
+            if ["api_error", "timeout_error"].contains(type) { throw APIError.transient(message) }
             throw APIError.badRequest(message)
         }
     }

@@ -55,7 +55,7 @@ final class SSEParserTests: XCTestCase {
         var p = SSEParser(), acc = ResponseAccumulator()
         let e = p.feed(Data(#"data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#.utf8 + [10]))
         XCTAssertEqual(e, [.error(type: "overloaded_error", message: "Overloaded")])
-        XCTAssertThrowsError(try acc.apply(e[0])) { XCTAssertEqual($0 as? APIError, .transient("Overloaded")) }
+        XCTAssertThrowsError(try acc.apply(e[0])) { XCTAssertEqual($0 as? APIError, .overloaded("Overloaded")) }
     }
 }
 
@@ -129,7 +129,7 @@ final class ClientTests: XCTestCase {
     func testAutoRetriesEightTimesCappedAtThirtySeconds() async {
         StubProtocol.reset(Array(repeating: overloaded, count: 9))
         do { _ = try await client().stream([:], retries: PermissionMode.auto.retries); XCTFail("should fail") }
-        catch { XCTAssertEqual(error as? APIError, .transient("Overloaded")) }
+        catch { XCTAssertEqual(error as? APIError, .overloaded("Overloaded")) }
         XCTAssertEqual(waits, [1, 2, 4, 8, 16, 30, 30, 30])
     }
 

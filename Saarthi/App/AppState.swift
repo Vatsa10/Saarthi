@@ -37,6 +37,7 @@ final class AppState {
         executor.javascriptEnabled = { settings.allowJavaScript }
         let loop = AgentLoop(client: client, tools: executor, permissions: permissions, store: ChatStore(), config: .init(
             model: { settings.model },
+            fallback: { Settings.fallback(for: settings.model) },
             tokenBudget: { Self.debugInt("tokenBudget") ?? settings.tokenBudget },
             javascript: { settings.allowJavaScript },
             context: {

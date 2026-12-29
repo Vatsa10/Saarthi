@@ -26,10 +26,11 @@ final class AnthropicClient {
         self.endpoint = endpoint
     }
 
+    /// `overloadRetries` is lower when another model can answer instead.
     /// `onText` receives the whole text so far; it restarts from empty when an attempt is retried.
     @MainActor
-    func stream(_ body: JSONValue, retries: Int = 4, beforeAttempt: () async throws -> Void = {}, onText: (String) -> Void = { _ in }) async throws -> APIResponse {
-        try await retrying(retries, beforeAttempt: beforeAttempt) {
+    func stream(_ body: JSONValue, retries: Int = 4, overloadRetries: Int? = nil, beforeAttempt: () async throws -> Void = {}, onText: (String) -> Void = { _ in }) async throws -> APIResponse {
+        try await retrying(retries, overloadRetries, beforeAttempt: beforeAttempt) {
             onText("")
             let (bytes, response) = try await self.session.bytes(for: self.request(body))
             var parser = SSEParser(), acc = ResponseAccumulator(), line = Data(), text = ""
@@ -70,20 +71,21 @@ final class AnthropicClient {
         }
     }
 
-    private struct RetryAfter: Error { var seconds: Double?; var error: APIError }
-
     @MainActor
-    private func retrying<T>(_ retries: Int, beforeAttempt: () async throws -> Void, _ attempt: () async throws -> T) async throws -> T {
+    private func retrying<T>(_ retries: Int, _ overloadRetries: Int? = nil, beforeAttempt: () async throws -> Void, _ attempt: () async throws -> T) async throws -> T {
         var n = 0
         while true {
             try await beforeAttempt()
             try Task.checkCancellation()
-            var wait: Double?
+            var wait: Double?, limit = retries
             let failure: APIError
             do { return try await attempt() }
-            catch let e as RetryAfter { failure = e.error; wait = e.seconds }
             catch let e as APIError {
-                guard case .transient = e else { throw e }
+                switch e {
+                case .transient: break
+                case .overloaded(_, let seconds): wait = seconds; limit = overloadRetries ?? retries
+                default: throw e
+                }
                 failure = e
             }
             catch let e as URLError {
@@ -91,7 +93,7 @@ final class AnthropicClient {
                 guard Self.transientCodes.contains(e.code) else { throw APIError.badRequest(e.localizedDescription) }
                 failure = .transient(e.localizedDescription)
             }
-            guard n < retries else { throw failure }
+            guard n < limit else { throw failure }
             try await sleep(min(wait ?? pow(2, Double(n)), 30))
             n += 1
         }
@@ -116,8 +118,8 @@ final class AnthropicClient {
         let message = v?["error"]?["message"]?.string ?? "HTTP \(http.statusCode)"
         switch http.statusCode {
         case 401, 403: return APIError.keyRejected
-        case 429, 500, 502, 503, 504, 529:
-            return RetryAfter(seconds: http.value(forHTTPHeaderField: "retry-after").flatMap(Double.init), error: .transient(message))
+        case 429, 503, 529: return APIError.overloaded(message, retryAfter: http.value(forHTTPHeaderField: "retry-after").flatMap(Double.init))
+        case 500, 502, 504: return APIError.transient(message)
         default:
             // `private` keeps page content out of collected logs; the key is a header and never logged.
             log.error("request failed \(http.statusCode): \(message) body: \(withoutImages(body).text, privacy: .private)")
