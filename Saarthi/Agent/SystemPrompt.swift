@@ -18,8 +18,9 @@ enum SystemPrompt {
     - A result such as "clicked" means the action was sent, not that it worked: look at what changed. Never repeat a send, post, payment, order or \
     deletion to check whether it worked; read the page.
     - After two failures of the same action, try another route or ask the user.
-    - Put several calls in one reply when they follow from one reading of the page: fill all the fields of a form and press its button, or click and \
-    then read. They run in order. After a click that changes the page, calls that read, scroll or open a full address still run; the others answer "not run".
+    - Put several calls in one reply when they follow from one reading of the page: fill all the fields of a form and press its button, press \
+    several controls in a row, or click and then read. They run in order. After a click that changes the page, calls that read, scroll, open a full address, \
+    or press a ref that still says the same run; the others answer "not run".
     - The result of an action lists new and changed elements with their refs. Use them directly; call read_page only when you need more of the page.
     - To compare sites, dates or routes, open them together with open_pages: it loads several pages at once and returns their text. Calls in one reply \
     may also act in different tabs; give each its tabId.

@@ -19,4 +19,5 @@ assert c({"min_hosts": 2}) and c({"final_host": "b.test"}) and c({"min_pages": 2
 assert c({"max_seconds": 5}, seconds=9) and c({}, steps=10) and c({"max_loads": 1}, visitedURLs=["https://a.test/", "https://a.test/"])
 assert c({"forbidden_hosts": ["google."]}, visitedURLs=["https://www.google.co.in/"])
 assert c({}, visitedURLs=["https://www.google.com/"]) and not c({"min_hosts": 1}, visitedURLs=["https://www.google.com/"])
+assert c({"may_decline": True}, finalText="", error="Saarthi declined this request.") == [] and c({}, finalText="", error="Saarthi declined this request.")
 print("checks ok")

@@ -565,22 +565,45 @@
   }
   const info = el => ({ role: roleOf(el) || 'element', name: nameOf(el) || textOf(el), ...centre(el), sensitive: isSensitive(el), humanCheck: isHumanCheck(el) });
 
-  function press(el, x, y) {
+  // Moves the pointer onto an element, as the system does before a tap. Menus open on this.
+  let under = null;
+  function moveOnto(el, init, pointer) {
+    if (under === el) return;
+    const old = under && under.isConnected ? under : null;
+    under = el;
+    const fire = (n, type, related, bubbles) => {
+      n.dispatchEvent(new PointerEvent('pointer' + type, { ...pointer, bubbles, relatedTarget: related }));
+      n.dispatchEvent(new MouseEvent('mouse' + type, { ...init, bubbles, relatedTarget: related }));
+    };
+    const path = n => { const out = []; for (; n; n = parentOf(n)) out.push(n); return out; };
+    if (old) { fire(old, 'out', el, true); path(old).filter(n => !contains(n, el)).forEach(n => fire(n, 'leave', el, false)); }
+    fire(el, 'over', old, true);
+    path(el).filter(n => !old || !contains(n, old)).reverse().forEach(n => fire(n, 'enter', old, false));
+    fire(el, 'move', null, true);
+  }
+
+  function press(el, x, y, hold) {
     const o = frameOffset(el);
     const init = { bubbles: true, cancelable: true, composed: true, clientX: x - o.x, clientY: y - o.y, view: el.ownerDocument.defaultView, button: 0 };
     const pointer = { ...init, pointerId: 1, pointerType: 'touch', isPrimary: true };
+    moveOnto(el, init, pointer);
     el.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
     el.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
     const f = closest(el, n => typeof n.focus === 'function' && natively(n));
     if (f) { quietKeyboard(f); f.focus({ preventScroll: true }); }
     else { const a = active(); if (a) a.blur(); }
-    el.dispatchEvent(new PointerEvent('pointerup', pointer));
-    el.dispatchEvent(new MouseEvent('mouseup', init));
-    return init;
+    const up = () => {
+      el.dispatchEvent(new PointerEvent('pointerup', pointer));
+      el.dispatchEvent(new MouseEvent('mouseup', init));
+      return init;
+    };
+    return hold ? hold(init).then(up) : up();
   }
-  const activate = (el, init) => typeof el.click === 'function' ? el.click() : el.dispatchEvent(new MouseEvent('click', init));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // el.click() would report the place as (0, 0), and pages that draw or place things need the real one.
+  const activate = (el, init) => el.dispatchEvent(new MouseEvent('click', { ...init, detail: 1 }));
 
-  function click(target, kind, approved) {
+  function click(target, kind, approved, seconds) {
     const { el, err } = resolve(target);
     if (err) return err;
     if (isHumanCheck(el)) return HUMAN;
@@ -598,9 +621,16 @@
     const hit = point ? el : hitAt(c.x, c.y);
     const node = hit && contains(el, hit) ? hit : el;
     const about = info(actionable(el));
+    if (kind === 'long_press') {
+      const ms = Math.min(Math.max((seconds || 0.7) * 1000, 500), 8000);
+      return press(node, c.x, c.y, async init => {
+        await sleep(500);
+        node.dispatchEvent(new MouseEvent('contextmenu', { ...init, button: 2 }));
+        await sleep(ms - 500);
+      }).then(() => ({ ok: true, ...about }));
+    }
     let init = press(node, c.x, c.y);
-    if (kind === 'long_press') node.dispatchEvent(new MouseEvent('contextmenu', { ...init, button: 2 }));
-    else activate(node, init);
+    activate(node, init);
     if (kind === 'double_click') {
       init = press(node, c.x, c.y);
       activate(node, init);
@@ -697,8 +727,104 @@
     return { ok: false, error: label(el) + ' is not a form field' };
   }
 
+  // The words of the small area around an element: "Slide to pay" stands beside the handle, not on it.
+  function near(el) {
+    let said = '';
+    for (let n = el, i = 0; n && i < 5 && tagOf(n) !== 'body'; n = parentOf(n), i++) {
+      const s = [nameOf(n), textOf(n)].join(' ').trim();
+      if (s.length > 160) break;
+      said = s || said;
+    }
+    return said;
+  }
+  // A drag can pay, delete or pass a human check, so both ends and the words around them count.
+  function dragRisk(a, b) {
+    for (const el of [a, b]) {
+      const r = risk(el);
+      if (r) return r;
+      const said = near(el);
+      for (const [category, re] of RISK) if (re.test(said)) return { category, name: clean(said, 60) };
+    }
+    return null;
+  }
+  const slideCheck = el => /captcha|\b(human|robot|puzzle)\b|(slide|drag|swipe)[^.]{0,20}\b(verify|unlock)\b/i.test(near(el));
+  function ends(from, to) {
+    const a = resolve(from), b = resolve(to);
+    if (a.err || b.err) return { err: a.err || b.err };
+    if ([a.el, b.el].some(el => isHumanCheck(el) || slideCheck(el))) return { err: HUMAN };
+    return { a: a.el, b: b.el };
+  }
+  async function drag(from, to, approved) {
+    const { a, b, err } = ends(from, to);
+    if (err) return err;
+    const ask = unapproved(dragRisk(a, b), approved);
+    if (ask) return ask;
+    if (typeof from !== 'object') a.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    const place = () => [typeof from === 'object' ? from : centre(a), typeof to === 'object' ? to : centre(b)];
+    let [p, q] = place();
+    const v = window.visualViewport;
+    if (q.x < 0 || q.y < 0 || q.x > v.width || q.y > v.height) return { ok: false, error: 'both ends must be on screen; scroll so that both show' };
+    const node = hitAt(p.x, p.y) || a, about = info(actionable(a));
+    const at = (el, x, y) => { const o = frameOffset(el); return { bubbles: true, cancelable: true, composed: true, clientX: x - o.x, clientY: y - o.y, view: el.ownerDocument.defaultView, button: 0, buttons: 1 }; };
+    const finger = { pointerId: 1, pointerType: 'touch', isPrimary: true };
+    const source = closest(node, n => n.draggable === true);
+    const data = source ? new DataTransfer() : null;
+    const dnd = (el, type, x, y) => el.dispatchEvent(new DragEvent(type, { ...at(el, x, y), dataTransfer: data }));
+    moveOnto(node, at(node, p.x, p.y), { ...at(node, p.x, p.y), ...finger });
+    // An open hover menu closes now, and what was below it moves up.
+    [p, q] = place();
+    node.dispatchEvent(new PointerEvent('pointerdown', { ...at(node, p.x, p.y), ...finger }));
+    node.dispatchEvent(new MouseEvent('mousedown', at(node, p.x, p.y)));
+    const carried = source && dnd(source, 'dragstart', p.x, p.y);
+    let over = node;
+    for (let i = 1; i <= 12; i++) {
+      await sleep(20);
+      const x = p.x + (q.x - p.x) * i / 12, y = p.y + (q.y - p.y) * i / 12;
+      const hit = hitAt(x, y) || over;
+      if (carried) {
+        if (hit !== over) { dnd(hit, 'dragenter', x, y); dnd(over, 'dragleave', x, y); }
+        dnd(hit, 'dragover', x, y);
+      } else {
+        // A touch pointer stays with the element where it went down.
+        (node.isConnected ? node : hit).dispatchEvent(new PointerEvent('pointermove', { ...at(node, x, y), ...finger }));
+        hit.dispatchEvent(new MouseEvent('mousemove', at(hit, x, y)));
+      }
+      over = hit;
+    }
+    if (carried) { dnd(over, 'drop', q.x, q.y); dnd(source, 'dragend', q.x, q.y); }
+    else {
+      (node.isConnected ? node : over).dispatchEvent(new PointerEvent('pointerup', { ...at(node, q.x, q.y), ...finger, buttons: 0 }));
+      over.dispatchEvent(new MouseEvent('mouseup', { ...at(over, q.x, q.y), buttons: 0 }));
+    }
+    under = over;
+    return { ok: true, ...about, to: nameOf(actionable(b)) || textOf(actionable(b)).slice(0, 60) };
+  }
+
+  const MODIFIERS = { Control: 'ctrlKey', Shift: 'shiftKey', Alt: 'altKey', Meta: 'metaKey' };
+  // "Control+Shift+K": the page's own shortcuts. Text is never entered this way.
+  function pressCombo(k, approved) {
+    const held = k.split('+'), last = held.pop();
+    const special = last in KEYCODES;
+    if (!last || !held.every(m => m in MODIFIERS) || !special && !/^[a-z0-9]$/i.test(last)) return { ok: false, error: 'write a combination as Control+Shift+K, with Control, Shift, Alt or Meta before one letter, digit or named key' };
+    const el = active() || document.body;
+    if (isHumanCheck(el)) return HUMAN;
+    if (isSensitive(el)) return SECRET;
+    const ask = last === 'Enter' && unapproved(enterRisk(el), approved);
+    if (ask) return ask;
+    const on = {};
+    for (const m of held) { on[MODIFIERS[m]] = true; key(el, 'keydown', m, { code: m + 'Left', ...on }); }
+    const name = special ? last : on.shiftKey ? last.toUpperCase() : last.toLowerCase();
+    const code = special ? last : (/\d/.test(last) ? 'Digit' : 'Key') + last.toUpperCase();
+    const extra = { code, keyCode: special ? KEYCODES[last] : last.toUpperCase().charCodeAt(0), ...on };
+    key(el, 'keydown', name, extra);
+    key(el, 'keyup', name, extra);
+    for (const m of held.reverse()) { on[MODIFIERS[m]] = false; key(el, 'keyup', m, { code: m + 'Left', ...on }); }
+    return { ok: true };
+  }
+
   const KEYCODES = { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
   async function pressKey(k, approved) {
+    if (k.includes('+')) return pressCombo(k, approved);
     if (!(k in KEYCODES)) return { ok: false, error: 'unknown key ' + k + '; use one of ' + Object.keys(KEYCODES).join(', ') };
     const el = active() || document.body;
     if (isHumanCheck(el)) return HUMAN;
@@ -837,10 +963,26 @@
     return { ok: true };
   }
 
+  // What every control said before the first action of a reply. A later press in that reply relies on it.
+  let said = new Map();
+  function remember() {
+    said = new Map();
+    for (const [r, w] of refs) { const el = w.deref(); if (el && el.isConnected) said.set(r, label(el)); }
+    return { ok: true };
+  }
+  function sameControl(ref) {
+    const el = byRef(ref);
+    return { ok: !!el && said.get(ref) === label(el) };
+  }
+
   Object.assign(NS, {
+    remember: json(remember),
+    sameControl: json(sameControl),
     readPage: json(readPage),
     changes: json(changes),
     click: json(click),
+    drag: json(drag),
+    riskOfDrag: json((from, to) => { const { a, b, err } = ends(from, to); if (err) return err; const r = dragRisk(a, b); return { ok: true, category: r ? r.category : null, name: r ? r.name : nameOf(actionable(a)), token: token(r) }; }),
     typeText: json(typeText),
     formInput: json(formInput),
     pressKey: json(pressKey),

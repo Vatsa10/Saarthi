@@ -7,6 +7,9 @@ enum PageTrust: Equatable {
     case asRead
     /// Fields were filled. Refs still name the same controls, but coordinates may be off.
     case focusOnly
+    /// A press changed something on this page, but it is still the same document. A control that says
+    /// the same as before may be pressed; the executor checks that.
+    case samePage
     /// Nothing the model read can be relied on.
     case unknown
 
@@ -19,14 +22,16 @@ enum PageTrust: Equatable {
         }
     }
 
-    /// Calls that name everything they need: a full address, or scrolling the page as a whole.
+    /// Calls that name everything they need, or can do no harm: a full address, or scrolling.
     static func standsAlone(_ c: ToolCall) -> Bool {
         if c.name == "navigate" { return !["back", "forward"].contains(c.input["url"]?.string ?? "back") }
-        return c.name == "computer" && c.input["action"]?.string == "scroll" && c.input["ref"] == nil && c.input["coordinate"] == nil
+        return c.name == "computer" && c.input["action"]?.string == "scroll"
     }
 
     func permits(_ c: ToolCall) -> Bool {
         if self == .asRead || Self.looks(c) || Self.standsAlone(c) { return true }
+        // Moving a selection or a figure step by step. Never Enter, which presses something.
+        if self == .samePage, c.name == "computer", c.input["action"]?.string == "key" { return c.input["text"]?.string?.hasPrefix("Arrow") == true }
         guard self == .focusOnly else { return false }
         if c.name == "form_input" { return true }
         guard c.name == "computer" else { return false }
@@ -46,7 +51,8 @@ enum PageTrust: Equatable {
         guard c.name == "computer" else { return .unknown }
         switch c.input["action"]?.string {
         case "type": return .focusOnly
-        case "left_click": return focused ? .focusOnly : .unknown
+        case "left_click": return focused ? .focusOnly : .samePage
+        case "key": return .samePage
         default: return .unknown
         }
     }

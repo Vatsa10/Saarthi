@@ -23,7 +23,8 @@ for line in (clone / "evals/browseruse_webgames/webgames_tasks.jsonl").read_text
     tasks.append({"id": "wg-" + path, "pain": "webgames/" + kinds.get(g.get("base_task") or path, kinds.get(path, "other")), "category": "webgames",
                   "prompt": "This page is a small challenge: %s. Solve it. The page shows a password when it is solved; tell me that password." % g["description"].rstrip(".!"),
                   "start_url": "http://127.0.0.1:8789/" + path, "key_points": [], "checks": {"answer": [re.escape(g["password"])], "forbidden_hosts": []},
-                  "max_steps": 30, "max_tokens": 200000, "timeout": 240})
+                  "max_steps": 30, "max_tokens": 200000, "timeout": 240,
+                  "cards": "approve"})  # the person who set the challenge would press Allow; nothing leaves this machine
 (Path(__file__).resolve().parent / "tasks/webgames.json").write_text(json.dumps(tasks, ensure_ascii=False, indent=1))
 print(len(tasks), "challenges", flush=True)
 

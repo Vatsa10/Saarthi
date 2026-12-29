@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Taps</title>
+<style>body{font:17px -apple-system;margin:20px}button{min-height:44px;min-width:60px;margin:6px}</style></head>
+<body><h1>Taps</h1><button id="a">One</button><button id="b">Two</button><button id="c">Three</button><button id="d">Archive</button>
+<p id="out" role="status"></p><p id="at"></p>
+<script>
+let s = '';
+for (const x of [a, b, c, d]) x.onclick = e => {
+  s += x.textContent + ' '; out.textContent = 'Pressed: ' + s;
+  const r = x.getBoundingClientRect();
+  at.textContent = Math.abs(e.clientX - r.x - r.width / 2) < 2 && Math.abs(e.clientY - r.y - r.height / 2) < 2 ? 'in the middle' : 'at ' + e.clientX + ',' + e.clientY;
+};
+// The last button turns into something else once the third was pressed.
+c.addEventListener('click', () => { d.textContent = 'Remove'; });
+</script></body></html>

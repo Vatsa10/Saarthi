@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gestures</title>
+<style>body{font:17px -apple-system;margin:20px}button,.box{min-height:44px;min-width:60px;margin:6px 0}.box{display:inline-block;border:1px solid;padding:8px}#sub{display:none}</style></head>
+<body><h1>Gestures</h1>
+<button id="hold">Hold me</button>
+<div id="menu"><button id="more">More</button><div id="sub"><button>Hidden option</button></div></div>
+<div><span class="box" id="knob" role="button">Knob</span> <span class="box" id="goal" role="button">Goal</span></div>
+<ul><li class="box" id="card" draggable="true" role="button">Card one</li></ul><div class="box" id="bin" role="button">Done list</div>
+<div id="pay"><span class="box" id="slide" role="button">&#8594;</span> <span class="box" id="end" role="button">end</span> Slide to pay</div>
+<div id="check"><span class="box" id="piece" role="button">Piece</span> <span class="box" id="slot" role="button">Slot</span> Drag to verify you are human</div>
+<input aria-label="Password" type="password">
+<p id="out" role="status">Nothing yet</p>
+<script>
+const say = s => { out.textContent = s; };
+let t0; hold.onmousedown = () => { t0 = Date.now(); }; hold.onmouseup = () => say('Held ' + Math.round((Date.now() - t0) / 1000));
+menu.onmouseenter = () => { sub.style.display = 'block'; }; menu.onmouseleave = () => { sub.style.display = 'none'; };
+let moving = false, moves = 0;
+for (const [a, b, s] of [[knob, goal, 'Knob on goal'], [slide, end, 'PAID'], [piece, slot, 'VERIFIED']]) {
+  a.addEventListener('mousedown', () => { moving = a; moves = 0; });
+  b.addEventListener('mouseup', () => { if (moving === a && moves > 5) say(s); });
+}
+document.addEventListener('mousemove', () => { moves++; });
+card.ondragstart = e => e.dataTransfer.setData('text/plain', 'card');
+bin.ondragover = e => e.preventDefault();
+bin.ondrop = e => say('Dropped ' + e.dataTransfer.getData('text/plain'));
+const down = new Set(); let best = '';
+addEventListener('keydown', e => { down.add(e.key); if (e.ctrlKey && e.shiftKey && e.key === 'K') say('Combo ' + e.code + ' ' + down.size); });
+addEventListener('keyup', e => down.delete(e.key));
+</script></body></html>

@@ -494,6 +494,7 @@ enum ToolLabel {
         case "computer":
             switch i["action"]?.string {
             case "left_click", "double_click": return "Clicked \(first)"
+            case "drag": return "Dragged \(first)"
             case "long_press": return "Long-pressed \(first)"
             case "type": return first.isEmpty ? "Typed" : "Typed in \(first)"
             case "key": return "Pressed \(i["text"]?.string ?? "key")"

@@ -62,3 +62,13 @@ Checked on 2026-12-29 against the Messages API documentation.
 - `open_pages` loads two to five pages at the same time and returns the text of each. They load together but are read one after another, each on screen for a moment, because WebKit does not draw a page that is not shown. At most two pages of one site, and every site gets its permission check before anything loads.
 - Page trust is kept for each tab, so one reply can act in several tabs. A tab that opened during the reply starts as unread.
 - "Finding the best option" in the system prompt applies only when the user asks for the cheapest, fastest or best, or for a comparison. The exact answer comes first, then at most two checked alternatives within 40% more steps, compared by total cost and time. It names no site.
+
+## Long press, drag, hover and key combinations
+
+WebGames showed four things a finger or keyboard can do and Saarthi could not. `long_press` now holds for `duration` (0.7 s by default, at most 8 s, because a page call may take 10 s). `drag` is new, with pointer, mouse and HTML drag-and-drop events. Pages that listen only for touch events do not see it. A tap first moves the pointer onto the element, which opens hover menus. `key` accepts combinations for the shortcuts of a page.
+
+The rules hold for these too. A drag is checked at both ends and by the words around them, so "Slide to pay" asks and "Drag to verify" is refused. A combination that ends in Enter counts as Enter, and none goes to a sensitive field.
+
+## Several presses in one reply
+
+A press used to end the batch, so puzzles, steppers and filters cost one reply per tap: 65 of 212 clicks on WebGames answered "not run". Now a press on the same document may be followed by another press by ref, if that control still says exactly what it said before the first action of the reply. A control that was renamed, removed or covered is not pressed. Every press still passes its own risk check, and one that needs a card must still come alone. Coordinates, typing and Enter still need a fresh reading.

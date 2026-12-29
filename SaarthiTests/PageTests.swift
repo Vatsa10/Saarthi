@@ -430,7 +430,8 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(PageTrust.asRead.after(fill, moved: false, focused: false), .focusOnly)
         XCTAssertEqual(PageTrust.asRead.after(fill, moved: true, focused: false), .unknown)
         XCTAssertEqual(PageTrust.asRead.after(click, moved: false, focused: true), .focusOnly)
-        XCTAssertEqual(PageTrust.asRead.after(click, moved: false, focused: false), .unknown)
+        XCTAssertEqual(PageTrust.asRead.after(click, moved: false, focused: false), .samePage)
+        XCTAssertEqual(PageTrust.asRead.after(click, moved: true, focused: false), .unknown)
         XCTAssertTrue(PageTrust.focusOnly.permits(click))
         XCTAssertFalse(PageTrust.focusOnly.permits(point))
         XCTAssertFalse(PageTrust.focusOnly.permits(c("navigate")))
@@ -563,7 +564,7 @@ final class PageTests: XCTestCase {
         XCTAssertFalse(click.isError, click.text)
         let fill = try await call("form_input", ["ref": .string(try ref(#"textbox "Name""#, b)), "value": "Ada", "tabId": .int(second.id)])
         XCTAssertFalse(fill.isError, "a click in one tab must not block another: " + fill.text)
-        let again = try await call("computer", ["action": "left_click", "ref": .string(try ref("Stay as is", a)), "tabId": .int(first)])
+        let again = try await call("computer", ["action": "left_click", "ref": .string(try ref("Show options", a)), "tabId": .int(first)])
         XCTAssertTrue(again.text.contains("not run"), again.text)
     }
 
@@ -600,7 +601,10 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(t.permits(c("computer", ["action": "scroll", "scroll_direction": "down"])))
         XCTAssertTrue(t.permits(c("get_page_text", [:])))
         XCTAssertFalse(t.permits(c("navigate", ["url": "back"])), "where back leads depends on what happened")
-        XCTAssertFalse(t.permits(c("computer", ["action": "scroll", "ref": "ref_1"])))
+        XCTAssertTrue(t.permits(c("computer", ["action": "scroll", "ref": "ref_1", "scroll_direction": "down"])))
+        XCTAssertTrue(PageTrust.samePage.permits(c("computer", ["action": "key", "text": "ArrowUp"])))
+        XCTAssertFalse(PageTrust.samePage.permits(c("computer", ["action": "key", "text": "Enter"])))
+        XCTAssertFalse(PageTrust.samePage.permits(c("computer", ["action": "left_click", "ref": "ref_1"])), "only after its label was compared")
         XCTAssertFalse(t.permits(c("computer", ["action": "left_click", "ref": "ref_1"])))
         XCTAssertFalse(t.permits(c("form_input", ["ref": "ref_1", "value": "a"])))
     }
@@ -616,5 +620,56 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(fill.text.contains("not run"), fill.text)
         let read = try await call("get_page_text", [:])
         XCTAssertFalse(read.isError, read.text)
+    }
+
+    func testHoldHoverDragAndCombination() async throws {
+        try await open("gestures")
+        let t = try await run("read_page", ["filter": "all"]).text
+        func r(_ s: String) throws -> JSONValue { .string(try ref(s, t)) }
+        func said() async throws -> String { try await run("get_page_text", [:]).text }
+        _ = try await run("computer", ["action": "long_press", "ref": try r("Hold me"), "duration": 2])
+        var s = try await said()
+        XCTAssertTrue(s.contains("Held 2"), s)
+        let menu = try await run("computer", ["action": "left_click", "ref": try r("\"More\"")]).text
+        XCTAssertTrue(menu.contains("Hidden option"), menu)
+        _ = try await run("computer", ["action": "drag", "ref": try r("Knob"), "to_ref": try r("Goal")])
+        s = try await said()
+        XCTAssertTrue(s.contains("Knob on goal"), s)
+        _ = try await run("computer", ["action": "drag", "ref": try r("Card one"), "to_ref": try r("Done list")])
+        s = try await said()
+        XCTAssertTrue(s.contains("Dropped card"), s)
+        _ = try await run("computer", ["action": "key", "text": "Control+Shift+K"])
+        s = try await said()
+        XCTAssertTrue(s.contains("Combo KeyK 3"), s)
+        let bad = try await run("computer", ["action": "key", "text": "Control+hello"])
+        XCTAssertTrue(bad.isError)
+    }
+
+    func testDragKeepsTheRules() async throws {
+        try await open("gestures")
+        permissions.scriptedAnswers = [.deny]
+        let t = try await run("read_page", ["filter": "all"]).text
+        let pay = try await run("computer", ["action": "drag", "ref": .string(try ref("→", t)), "to_ref": .string(try ref("\"end\"", t))])
+        XCTAssertTrue(pay.isError, pay.text)
+        XCTAssertTrue(pay.text.contains("denied"), pay.text)
+        let human = try await run("computer", ["action": "drag", "ref": .string(try ref("Piece", t)), "to_ref": .string(try ref("Slot", t))])
+        XCTAssertTrue(human.text.contains("human check"), human.text)
+        _ = try await run("computer", ["action": "left_click", "ref": .string(try ref("Password", t))])
+        let secret = try await run("computer", ["action": "key", "text": "Shift+a"])
+        XCTAssertTrue(secret.text.contains("sensitive"), secret.text)
+        let page = try await run("get_page_text", [:]).text
+        XCTAssertFalse(page.contains("PAID") || page.contains("VERIFIED"), page)
+    }
+
+    func testSeveralPressesInOneReply() async throws {
+        try await open("taps")
+        let t = try await run("read_page", [:]).text
+        func press(_ s: String) throws -> (String, JSONValue) { ("computer", ["action": "left_click", "ref": .string(try ref(s, t))]) }
+        let r = try await reply([press("One"), press("Two"), press("Three"), press("Archive"), ("get_page_text", [:])])
+        XCTAssertFalse(r[1].isError || r[2].isError, r[1].text + r[2].text)
+        XCTAssertTrue(r[3].text.contains("not run"), "its label changed since it was read: " + r[3].text)
+        XCTAssertTrue(r[4].text.contains("Pressed: One Two Three"), r[4].text)
+        XCTAssertFalse(r[4].text.contains("Remove "), r[4].text)
+        XCTAssertTrue(r[4].text.contains("in the middle"), r[4].text)
     }
 }

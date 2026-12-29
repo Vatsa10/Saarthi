@@ -76,7 +76,13 @@ final class ToolExecutor: ToolRunning {
         let opens = ["tabs_create", "open_pages"].contains(call.name)
         let tab = call.input["tabId"]?.int ?? tabs.agentActiveID ?? 0
         let held = trust[tab] ?? (known.contains(tab) ? .asRead : .unknown)
-        guard !halted || PageTrust.looks(call), opens || held.permits(call) else {
+        let bridge = tabs.tab(tab).map { PageBridge(webView: $0.webView) }
+        var permitted = opens || held.permits(call)
+        if !permitted, held == .samePage, call.input["action"]?.string == "left_click", let ref = call.input["ref"]?.string {
+            permitted = (try? await bridge?.call("sameControl", [ref]))?["ok"]?.bool == true
+        }
+        if !acted, !PageTrust.looks(call) { _ = try? await bridge?.call("remember") }
+        guard !halted || PageTrust.looks(call), permitted else {
             halted = true
             result.isError = true
             result.content = [.text("not run: the page changed, read it again")] + (reminder.map { [.text("<system-reminder>\($0)</system-reminder>")] } ?? [])
@@ -554,10 +560,26 @@ final class ToolExecutor: ToolRunning {
             let asked = token == nil ? try await secondOpinion(t, bridge, target, name: risk["name"]?.string ?? "") : false
             try await flash(bridge, target)
             var r: JSONValue = .null
-            let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
+            let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0, i["duration"]?.double ?? 0]) } }
             if let point, receipt == "nothing visible changed" { misses.append(point) } else { misses = [] }
             focused = ["textbox", "searchbox", "combobox", "checkbox", "radio", "switch"].contains(r["role"]?.string ?? "")
             return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]
+        case "drag":
+            var end: [String: JSONValue] = [:]
+            if let r = i["to_ref"] { end["ref"] = r }
+            if let c = i["to_coordinate"] { end["coordinate"] = c }
+            guard let from = try target(t, i), let to = try target(t, .object(end)) else { throw ToolError(message: "drag needs ref or coordinate, and to_ref or to_coordinate") }
+            onStatus("Dragging")
+            try await mutating(t, "click")
+            if i["ref"]?.string == nil { try await unchanged(t, bridge, i) }
+            let risk = try checked(await bridge.call("riskOfDrag", [from, to]))
+            let token = try await approval(risk, t)
+            var asked = false
+            for place in [from, to] where token == nil && !asked { asked = try await secondOpinion(t, bridge, place, name: risk["name"]?.string ?? "") }
+            try await flash(bridge, from)
+            var r: JSONValue = .null
+            let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("drag", [from, to, $0]) } }
+            return [.text("dragged \"\(r["name"]?.string ?? "")\" to \"\(r["to"]?.string ?? "")\"; \(receipt)")]
         case "type":
             guard let text = i["text"]?.string, !text.isEmpty else { throw ToolError(message: "type needs text") }
             onStatus("Typing")
@@ -571,7 +593,7 @@ final class ToolExecutor: ToolRunning {
             let key = i["text"]?.string ?? ""
             onStatus("Pressing \(key)")
             try await mutating(t, "type")
-            let token = key == "Enter" ? try await approval(try await bridge.call("riskOfEnter"), t) : nil
+            let token = key.hasSuffix("Enter") ? try await approval(try await bridge.call("riskOfEnter"), t) : nil
             let receipt = try await act(t, bridge, approved: token != nil) { _ = try await self.guarded(t, token) { try await bridge.call("pressKey", [key, $0]) } }
             return [.text("pressed \(key); \(receipt)")]
         case "scroll":
