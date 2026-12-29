@@ -13,7 +13,9 @@ targets:
   Saarthi:
     type: application
     platform: iOS
-    sources: [Saarthi]
+    sources: [Saarthi, Shared]
+    dependencies:
+      - target: SaarthiWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourname.Saarthi
@@ -23,10 +25,25 @@ targets:
       properties:
         CFBundleDisplayName: Saarthi
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
+  SaarthiWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [SaarthiWidgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.Saarthi.Widgets
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: SaarthiWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Saarthi
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   SaarthiTests:
     type: bundle.unit-test
     platform: iOS

@@ -12,6 +12,7 @@ final class AppState {
 
     var showSettings = false
     var confirmAuto = false
+    @ObservationIgnored private let island = Island()
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     /// A launch argument in debug builds; always nil in release builds.
@@ -64,8 +65,17 @@ final class AppState {
         self.permissions = permissions
         self.loop = loop
         self.executor = executor
-        loop.onState = { state in UIApplication.shared.isIdleTimerDisabled = state == .running }
+        loop.onState = { [weak self] state in
+            UIApplication.shared.isIdleTimerDisabled = state == .running
+            self?.showProgress()
+        }
+        loop.onStatus = { [weak self] in self?.showProgress() }
+        NotificationCenter.default.addObserver(forName: .stopTask, object: nil, queue: .main) { [weak loop] _ in MainActor.assumeIsolated { loop?.stop() } }
         loop.onKeyRejected = { [weak self] in self?.showSettings = true }
+    }
+
+    private func showProgress() {
+        island.update(Island.content(loop.state, status: loop.status, asking: permissions.card != nil), request: loop.run?.prompt ?? "", failed: loop.lastError != nil)
     }
 
     func send(_ text: String) {

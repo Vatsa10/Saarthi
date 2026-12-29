@@ -91,7 +91,7 @@ def ready():
     sh("xcrun", "simctl", "terminate", DEVICE, APP)
     app["token"] = secrets.token_hex(16)
     env = dict(os.environ, SIMCTL_CHILD_ANTHROPIC_API_KEY=os.environ["ANTHROPIC_API_KEY"])
-    launched = sh("xcrun", "simctl", "launch", DEVICE, APP, "-debugPort", str(PORT), "-debugToken", app["token"], env=env)
+    launched = sh("xcrun", "simctl", "launch", "--terminate-running-process", DEVICE, APP, "-debugPort", str(PORT), "-debugToken", app["token"], env=env)
     pid = re.search(r": (\d+)", launched.stdout)
     if not pid:
         sys.exit("launch failed, not a task result: " + launched.stderr.strip()[-300:])

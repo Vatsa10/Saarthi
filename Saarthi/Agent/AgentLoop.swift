@@ -23,7 +23,7 @@ final class AgentLoop {
     private(set) var state = State.idle { didSet { if state != oldValue { onState(state) } } }
     private(set) var chat = Chat()
     private(set) var streaming = ""
-    var status = ""
+    var status = "" { didSet { if status != oldValue { onStatus() } } }
     private(set) var taskTokens = 0
     private(set) var steps = 0
     private(set) var lastError: String?
@@ -35,6 +35,7 @@ final class AgentLoop {
 
     @ObservationIgnored let permissions: PermissionManager
     @ObservationIgnored var onState: (State) -> Void = { _ in }
+    @ObservationIgnored var onStatus: () -> Void = {}
     @ObservationIgnored var onKeyRejected: () -> Void = {}
     @ObservationIgnored private let client: AnthropicClient
     @ObservationIgnored private let tools: ToolRunning

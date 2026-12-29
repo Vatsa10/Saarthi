@@ -16,7 +16,7 @@ xcrun simctl install "$SIM" "$APP"
 RESULT="$(xcrun simctl get_app_container "$SIM" $ID data)/Documents/e2e-result.json"
 rm -f "$RESULT"
 until grep -q listening "build/mock-$MODE.log"; do sleep 0.1; done
-xcrun simctl launch "$SIM" $ID -apiBaseURL http://127.0.0.1:8788 -e2ePrompt "run" $ARGS
+xcrun simctl launch --terminate-running-process "$SIM" $ID -apiBaseURL http://127.0.0.1:8788 -e2ePrompt "run" $ARGS
 for _ in $(seq 60); do [ -f "$RESULT" ] && break; sleep 1; done
 xcrun simctl io "$SIM" screenshot "build/e2e-$MODE.png" 2>/dev/null
 [ -f "$RESULT" ] || { echo "no e2e-result.json after 60 s"; cat "build/mock-$MODE.log"; exit 1; }

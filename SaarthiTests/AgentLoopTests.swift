@@ -359,4 +359,25 @@ final class AgentLoopTests: XCTestCase {
         _ = try await ask("/cancel", "POST")
         XCTAssertEqual(cancelled, 1)
     }
+
+    func testIslandFollowsTheLoop() async throws {
+        XCTAssertNil(Island.content(.idle, status: "x", asking: false))
+        XCTAssertEqual(Island.content(.running, status: "Clicking Save", asking: false), .init(phase: .working, step: "Clicking Save"))
+        XCTAssertEqual(Island.content(.running, status: "Clicking Save", asking: true)?.phase, .waiting)
+        XCTAssertEqual(Island.content(.paused, status: "", asking: false)?.phase, .paused)
+        // Stop in the island reaches the loop.
+        make(.ask, [toolStep(1), end])
+        var told = 0
+        loop.onStatus = { told += 1 }
+        tools.handler = { _ in try await Task.sleep(nanoseconds: 5_000_000_000); return "late" }
+        let seen = NotificationCenter.default.addObserver(forName: .stopTask, object: nil, queue: .main) { [loop] _ in MainActor.assumeIsolated { loop!.stop() } }
+        defer { NotificationCenter.default.removeObserver(seen) }
+        loop.send("go")
+        try await eventually("tool") { self.tools.calls.count == 1 }
+        _ = try await StopTaskIntent().perform()
+        await loop.finished()
+        XCTAssertEqual(loop.run?.status, .stopped)
+        XCTAssertGreaterThan(told, 0)
+        assertValid()
+    }
 }
