@@ -380,4 +380,12 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertGreaterThan(told, 0)
         assertValid()
     }
+
+    func testStartIntentTellsTheScreen() async throws {
+        StartTaskIntent.pending = false
+        let told = expectation(forNotification: .startTask, object: nil)
+        _ = try await StartTaskIntent().perform()
+        await fulfillment(of: [told], timeout: 2)
+        XCTAssertEqual(SaarthiShortcuts.appShortcuts.count, 1)
+    }
 }

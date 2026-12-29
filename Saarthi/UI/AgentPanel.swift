@@ -26,6 +26,8 @@ struct AgentPanel: View {
         .overlay(alignment: .top) { Divider() }
         .animation(.snappy(duration: 0.25), value: expanded)
         .sheet(isPresented: $showHistory) { HistoryScreen() }
+        .onAppear(perform: startIfAsked)
+        .onReceive(NotificationCenter.default.publisher(for: .startTask)) { _ in startIfAsked() }
         .onChange(of: loop.state) { old, new in if old == .idle, new != .idle { expanded = true } }
     }
 
@@ -99,6 +101,13 @@ struct AgentPanel: View {
     private func round(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: icon).fontWeight(.semibold).frame(width: 24, height: 24) }
             .buttonStyle(.borderedProminent).buttonBorderShape(.circle).accessibilityLabel(label)
+    }
+
+    private func startIfAsked() {
+        guard StartTaskIntent.pending else { return }
+        StartTaskIntent.pending = false
+        expanded = true
+        typing = !loop.isActive
     }
 
     private func send() {

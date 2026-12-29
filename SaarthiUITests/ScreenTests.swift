@@ -24,6 +24,7 @@ final class ScreenTests: XCTestCase {
         let f = app.descendants(matching: .any)["Message"].firstMatch
         XCTAssertTrue(f.waitForExistence(timeout: 5))
         f.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { f.tap(); wait(app.keyboards.firstMatch) }
         f.typeText(text)
         app.buttons["Send"].tap()
     }
@@ -133,5 +134,13 @@ final class ScreenTests: XCTestCase {
         shot("resume-banner")
         app.buttons["Resume"].tap()
         wait(text("All done."), 20)
+    }
+
+    /// The path that Control Center and the Action button use.
+    func testStartIntentOpensTheKeyboard() throws {
+        try launch([], mode: "ask", ["-startTask", "YES"])
+        wait(app.buttons["New chat"])
+        wait(app.keyboards.firstMatch)
+        shot("start-intent")
     }
 }

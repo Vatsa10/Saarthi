@@ -174,6 +174,7 @@ final class AppState {
     /// Launch arguments for the automated runs: -startURL, -e2ePrompt.
     func runLaunchArguments() async {
         let d = UserDefaults.standard
+        if d.bool(forKey: "startTask") { _ = try? await StartTaskIntent().perform() }
         if let port = Self.debugInt("debugPort"), let token = d.string(forKey: "debugToken"), token.count >= 16 {
             let server = DebugServer(token: token, state: { [unowned self] in evalRunning || loop.isActive ? "running" : "idle" },
                                      start: { [unowned self] in runEval($0) }, cancel: { [unowned self] in loop.stop() })

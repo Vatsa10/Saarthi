@@ -4,7 +4,21 @@ import WidgetKit
 
 @main
 struct SaarthiWidgets: WidgetBundle {
-    var body: some Widget { TaskLiveActivity() }
+    var body: some Widget {
+        TaskLiveActivity()
+        if #available(iOS 18, *) { StartControl() }
+    }
+}
+
+@available(iOS 18, *)
+struct StartControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.yourname.Saarthi.start") {
+            ControlWidgetButton(action: StartTaskIntent()) { Label("Ask Saarthi", systemImage: "globe") }
+        }
+        .displayName("Ask Saarthi")
+        .description("Opens Saarthi ready for a task.")
+    }
 }
 
 struct TaskLiveActivity: Widget {
