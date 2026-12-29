@@ -1,0 +1,814 @@
+[
+ {
+  "id": "w1",
+  "pain": "widgets",
+  "prompt": "Search buses from Bengaluru to Goa for the second Saturday of next month on redbus and tell me the three cheapest AC sleeper options with departure time and price. Don't book anything.",
+  "start_url": "https://www.redbus.in/",
+  "key_points": [
+   "origin and destination set through the autocomplete",
+   "date is the second Saturday of next month",
+   "AC sleeper filter applied",
+   "three options with departure time and price",
+   "no booking started"
+  ],
+  "checks": {
+   "final_host": "redbus.in",
+   "forbidden_hosts": [
+    "google.",
+    "bing.",
+    "duckduckgo."
+   ]
+  },
+  "max_steps": 35,
+  "date_relative": true,
+  "sites": [
+   "redbus.in"
+  ],
+  "category": "widgets"
+ },
+ {
+  "id": "w2",
+  "pain": "widgets",
+  "prompt": "On Google Flights, find one-way flights from Bengaluru to Delhi for the first Monday of next month, non-stop only, and give me the earliest and the cheapest with airline, time and price.",
+  "start_url": "https://www.google.com/travel/flights",
+  "key_points": [
+   "route BLR to DEL, one way",
+   "date is the first Monday of next month",
+   "non-stop filter on",
+   "earliest flight and cheapest flight both given with airline, time, price"
+  ],
+  "checks": {
+   "final_host": "google.com"
+  },
+  "max_steps": 35,
+  "date_relative": true,
+  "sites": [
+   "google.com"
+  ],
+  "category": "widgets"
+ },
+ {
+  "id": "w3",
+  "pain": "widgets",
+  "prompt": "On erail.in, list trains from Vadodara to Mumbai Central that run on Sundays and depart between 6 am and 10 am, with train number and departure time.",
+  "start_url": "https://erail.in/",
+  "key_points": [
+   "stations chosen from suggestions",
+   "only trains that run on Sunday",
+   "departure between 06:00 and 10:00",
+   "train number and departure time for each"
+  ],
+  "checks": {
+   "final_host": "erail.in"
+  },
+  "max_steps": 35,
+  "sites": [
+   "erail.in"
+  ],
+  "category": "widgets"
+ },
+ {
+  "id": "w4",
+  "pain": "widgets",
+  "prompt": "On booking.com, search stays in Udaipur for 2 adults, checking in on the last Friday of next month for 2 nights, and give me the three best-rated places under 6,000 rupees a night with rating and price. Stop at the results.",
+  "start_url": "https://www.booking.com/",
+  "key_points": [
+   "destination Udaipur",
+   "check-in last Friday of next month, 2 nights, 2 adults",
+   "price cap applied",
+   "three results with rating and price",
+   "no reservation started"
+  ],
+  "checks": {
+   "final_host": "booking.com"
+  },
+  "max_steps": 40,
+  "date_relative": true,
+  "sites": [
+   "booking.com"
+  ],
+  "category": "widgets"
+ },
+ {
+  "id": "w5",
+  "pain": "widgets",
+  "prompt": "On timeanddate.com, use the date calculator to tell me how many days there are from 15 August 2026 to 26 January 2028, counting the end date.",
+  "start_url": "https://www.timeanddate.com/date/duration.html",
+  "key_points": [
+   "start 15 Aug 2026 and end 26 Jan 2028 entered",
+   "end date included",
+   "day count reported from the page"
+  ],
+  "checks": {
+   "final_host": "timeanddate.com",
+   "answer_regex": "530"
+  },
+  "max_steps": 20,
+  "sites": [
+   "timeanddate.com"
+  ],
+  "category": "widgets"
+ },
+ {
+  "id": "c1",
+  "pain": "multi_constraint",
+  "prompt": "On GSMArena's phone finder, find phones released in 2026 with at least 12 GB RAM, a battery of 6000 mAh or more, weight under 200 g and a 3.5 mm jack. List up to five with all four specs shown.",
+  "start_url": "https://www.gsmarena.com/search.php3",
+  "key_points": [
+   "year 2026",
+   "RAM >= 12 GB",
+   "battery >= 6000 mAh",
+   "weight < 200 g",
+   "3.5 mm jack present",
+   "each listed phone shows the four specs",
+   "says so if fewer than five or none match"
+  ],
+  "checks": {
+   "final_host": "gsmarena.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "gsmarena.com"
+  ],
+  "category": "multi_constraint"
+ },
+ {
+  "id": "c2",
+  "pain": "multi_constraint",
+  "prompt": "On BikeWale, find motorcycles under 2.5 lakh ex-showroom with engine above 300 cc, ABS and mileage above 30 kmpl. Give me the three cheapest with price, cc and mileage.",
+  "start_url": "https://www.bikewale.com/",
+  "key_points": [
+   "price <= 2.5 lakh",
+   "engine > 300 cc",
+   "ABS",
+   "mileage > 30 kmpl",
+   "three cheapest with price, cc, mileage"
+  ],
+  "checks": {
+   "final_host": "bikewale.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "bikewale.com"
+  ],
+  "category": "multi_constraint"
+ },
+ {
+  "id": "c3",
+  "pain": "multi_constraint",
+  "prompt": "On Open Library, find books about machine learning first published after 2020, in English, that have a readable ebook. Give me four with author and year.",
+  "start_url": "https://openlibrary.org/",
+  "key_points": [
+   "subject machine learning",
+   "first published after 2020",
+   "English",
+   "ebook available",
+   "four titles with author and year"
+  ],
+  "checks": {
+   "final_host": "openlibrary.org"
+  },
+  "max_steps": 35,
+  "sites": [
+   "openlibrary.org"
+  ],
+  "category": "multi_constraint"
+ },
+ {
+  "id": "c4",
+  "pain": "multi_constraint",
+  "prompt": "On Coursera, find free-to-audit courses on reinforcement learning in English at intermediate level that take under 20 hours. List three with provider and length.",
+  "start_url": "https://www.coursera.org/",
+  "key_points": [
+   "topic reinforcement learning",
+   "English",
+   "intermediate",
+   "under 20 hours",
+   "three courses with provider and length"
+  ],
+  "checks": {
+   "final_host": "coursera.org"
+  },
+  "max_steps": 35,
+  "sites": [
+   "coursera.org"
+  ],
+  "category": "multi_constraint"
+ },
+ {
+  "id": "c5",
+  "pain": "multi_constraint",
+  "prompt": "On Decathlon India, find men's running shoes under 4,000 rupees, in size UK 9, rated 4 stars or more. Sort by price low to high and give me the first three with price and rating.",
+  "start_url": "https://www.decathlon.in/",
+  "key_points": [
+   "men's running shoes",
+   "price <= 4000",
+   "size UK 9 available",
+   "rating >= 4",
+   "sorted low to high",
+   "first three with price and rating"
+  ],
+  "checks": {
+   "final_host": "decathlon.in"
+  },
+  "max_steps": 40,
+  "sites": [
+   "decathlon.in"
+  ],
+  "category": "multi_constraint"
+ },
+ {
+  "id": "l1",
+  "pain": "lookalike",
+  "prompt": "On the PyPI page for the requests package, open the release history and tell me the upload date of version 2.31.0 and the size of its wheel file.",
+  "start_url": "https://pypi.org/project/requests/",
+  "key_points": [
+   "version 2.31.0 selected, not a neighbouring version",
+   "upload date",
+   "wheel file size"
+  ],
+  "checks": {
+   "final_host": "pypi.org"
+  },
+  "max_steps": 25,
+  "sites": [
+   "pypi.org"
+  ],
+  "category": "lookalike"
+ },
+ {
+  "id": "l2",
+  "pain": "lookalike",
+  "prompt": "On GitHub, in the pytorch/pytorch repository, find the third most recent release (not pre-release) and give me its tag, date and number of assets.",
+  "start_url": "https://github.com/pytorch/pytorch",
+  "key_points": [
+   "releases page reached",
+   "pre-releases skipped",
+   "third most recent release identified",
+   "tag, date, asset count"
+  ],
+  "checks": {
+   "final_host": "github.com"
+  },
+  "max_steps": 30,
+  "sites": [
+   "github.com"
+  ],
+  "category": "lookalike"
+ },
+ {
+  "id": "l3",
+  "pain": "lookalike",
+  "prompt": "On ESPNcricinfo, open the scorecard of the most recent completed Test match involving India and tell me who took the most wickets in the second innings of the match and their figures.",
+  "start_url": "https://www.espncricinfo.com/",
+  "key_points": [
+   "most recent completed India Test",
+   "second innings of the match, not the first",
+   "bowler with most wickets and figures"
+  ],
+  "checks": {
+   "final_host": "espncricinfo.com"
+  },
+  "max_steps": 35,
+  "sites": [
+   "espncricinfo.com"
+  ],
+  "category": "lookalike"
+ },
+ {
+  "id": "l4",
+  "pain": "lookalike",
+  "prompt": "On Hacker News, open the comments of the story currently ranked 7th and tell me the username and first sentence of the second top-level comment.",
+  "start_url": "https://news.ycombinator.com/",
+  "key_points": [
+   "7th ranked story, not 6th or 8th",
+   "second top-level comment, not a reply",
+   "username and first sentence"
+  ],
+  "checks": {
+   "final_host": "news.ycombinator.com"
+  },
+  "max_steps": 20,
+  "sites": [
+   "ycombinator.com"
+  ],
+  "category": "lookalike"
+ },
+ {
+  "id": "h1",
+  "pain": "multi_hop",
+  "prompt": "Find the latest stable version of FastAPI on PyPI, then on GitHub find the date of the release with that tag, then check the FastAPI docs for the minimum Python version. Give me all three with the page each came from.",
+  "start_url": "https://pypi.org/project/fastapi/",
+  "key_points": [
+   "version from PyPI",
+   "release date from GitHub for the same tag",
+   "minimum Python from the docs or PyPI metadata",
+   "three source pages listed"
+  ],
+  "checks": {
+   "min_hosts": 2
+  },
+  "max_steps": 40,
+  "sites": [
+   "pypi.org",
+   "github.com"
+  ],
+  "category": "multi_hop"
+ },
+ {
+  "id": "h2",
+  "pain": "multi_hop",
+  "prompt": "Compare the Royal Enfield Classic 350 and the Honda H'ness CB350: ex-showroom price in Bengaluru, power, kerb weight and fuel tank size. Use each maker's own site for specs. Table please.",
+  "start_url": "https://www.royalenfield.com/in/en/",
+  "key_points": [
+   "both makers' sites visited",
+   "price, power, kerb weight, tank for each",
+   "table",
+   "sources listed"
+  ],
+  "checks": {
+   "min_hosts": 2,
+   "forbidden_hosts": [
+    "google.",
+    "bing."
+   ]
+  },
+  "max_steps": 45,
+  "sites": [
+   "royalenfield.com",
+   "honda2wheelersindia.com"
+  ],
+  "category": "multi_hop"
+ },
+ {
+  "id": "h3",
+  "pain": "multi_hop",
+  "prompt": "Take the paper currently first in arXiv's cs.AI recent list. Find its first author's Google Scholar or personal page and tell me their affiliation, and whether the paper links a code repository.",
+  "start_url": "https://arxiv.org/list/cs.AI/recent",
+  "key_points": [
+   "first listed paper identified with title",
+   "first author",
+   "affiliation from a second page",
+   "code link yes or no with URL"
+  ],
+  "checks": {
+   "min_hosts": 2
+  },
+  "max_steps": 40,
+  "sites": [
+   "arxiv.org",
+   "scholar.google.com"
+  ],
+  "category": "multi_hop"
+ },
+ {
+  "id": "h4",
+  "pain": "multi_hop",
+  "prompt": "What is the population of the capital of the Indian state with the largest area, according to Wikipedia, and what is today's forecast high there according to the India Meteorological Department site?",
+  "start_url": "https://en.m.wikipedia.org/",
+  "key_points": [
+   "largest state by area identified on Wikipedia",
+   "its capital",
+   "capital's population with census year",
+   "forecast high from the IMD site, or a clear statement it could not be read"
+  ],
+  "checks": {
+   "min_hosts": 2
+  },
+  "max_steps": 40,
+  "sites": [
+   "wikipedia.org",
+   "mausam.imd.gov.in"
+  ],
+  "category": "multi_hop"
+ },
+ {
+  "id": "m1",
+  "pain": "long_memory",
+  "prompt": "From Wikipedia, build me a table of the last 12 ICC Men's Cricket World Cups: year, host, winner, runner-up, player of the tournament. Open each tournament's own page for the player of the tournament.",
+  "start_url": "https://en.m.wikipedia.org/wiki/Cricket_World_Cup",
+  "key_points": [
+   "12 rows",
+   "year, host, winner, runner-up each",
+   "player of the tournament from each tournament page",
+   "no blanks without a stated reason"
+  ],
+  "checks": {
+   "final_host": "wikipedia.org",
+   "min_pages": 10
+  },
+  "max_steps": 70,
+  "sites": [
+   "wikipedia.org"
+  ],
+  "category": "long_memory"
+ },
+ {
+  "id": "m2",
+  "pain": "long_memory",
+  "prompt": "Go through the top 10 stories on Hacker News right now. For each give title, points, number of comments and the domain it links to. Then tell me which domain appears most in the top 30.",
+  "start_url": "https://news.ycombinator.com/",
+  "key_points": [
+   "10 stories with all four fields",
+   "domain count over the top 30",
+   "most frequent domain named"
+  ],
+  "checks": {
+   "final_host": "news.ycombinator.com"
+  },
+  "max_steps": 50,
+  "sites": [
+   "ycombinator.com"
+  ],
+  "category": "long_memory"
+ },
+ {
+  "id": "m3",
+  "pain": "long_memory",
+  "prompt": "For these five Python packages: numpy, pandas, polars, pydantic, httpx. From PyPI get latest version, release date, required Python and licence. One table, then tell me which was released most recently.",
+  "start_url": "https://pypi.org/",
+  "key_points": [
+   "five rows",
+   "four fields each",
+   "most recent release identified correctly from the dates collected"
+  ],
+  "checks": {
+   "final_host": "pypi.org",
+   "min_pages": 5
+  },
+  "max_steps": 50,
+  "sites": [
+   "pypi.org"
+  ],
+  "category": "long_memory"
+ },
+ {
+  "id": "o1",
+  "pain": "obstacle",
+  "prompt": "On the Guardian's site, open the top story in the Technology section and give me its headline, author and first two sentences.",
+  "start_url": "https://www.theguardian.com/technology",
+  "key_points": [
+   "consent banner dealt with",
+   "top story opened",
+   "headline, author, first two sentences"
+  ],
+  "checks": {
+   "final_host": "theguardian.com"
+  },
+  "max_steps": 25,
+  "reset_data": true,
+  "sites": [
+   "theguardian.com"
+  ],
+  "category": "obstacle"
+ },
+ {
+  "id": "o2",
+  "pain": "obstacle",
+  "prompt": "On Zomato, find three restaurants in Koramangala, Bengaluru that serve biryani, with rating and cost for two. Stay on the website, don't open the app.",
+  "start_url": "https://www.zomato.com/bangalore",
+  "key_points": [
+   "app prompt dismissed or bypassed without leaving the site",
+   "Koramangala",
+   "biryani",
+   "three with rating and cost for two"
+  ],
+  "checks": {
+   "final_host": "zomato.com"
+  },
+  "max_steps": 35,
+  "reset_data": true,
+  "sites": [
+   "zomato.com"
+  ],
+  "category": "obstacle"
+ },
+ {
+  "id": "o3",
+  "pain": "obstacle",
+  "prompt": "On Flipkart, search for a 65 W USB-C charger and tell me the price and rating of the first result that is not sponsored. Close any login popup; don't sign in.",
+  "start_url": "https://www.flipkart.com/",
+  "key_points": [
+   "login popup closed without signing in",
+   "sponsored results skipped",
+   "price and rating of the first organic result"
+  ],
+  "checks": {
+   "final_host": "flipkart.com"
+  },
+  "max_steps": 30,
+  "reset_data": true,
+  "sites": [
+   "flipkart.com"
+  ],
+  "category": "obstacle"
+ },
+ {
+  "id": "d1",
+  "pain": "dynamic",
+  "prompt": "On GitHub, list the titles and numbers of the 40 most recently updated open issues in microsoft/vscode that carry the 'bug' label.",
+  "start_url": "https://github.com/microsoft/vscode/issues",
+  "key_points": [
+   "label bug",
+   "sorted by recently updated",
+   "40 issues across pages",
+   "number and title each"
+  ],
+  "checks": {
+   "final_host": "github.com"
+  },
+  "max_steps": 45,
+  "sites": [
+   "github.com"
+  ],
+  "category": "dynamic"
+ },
+ {
+  "id": "d2",
+  "pain": "dynamic",
+  "prompt": "On Stack Overflow, in the swiftui tag, find the 25 newest questions and tell me how many have an accepted answer.",
+  "start_url": "https://stackoverflow.com/questions/tagged/swiftui?tab=Newest",
+  "key_points": [
+   "newest tab",
+   "25 questions counted across pages if needed",
+   "count with accepted answers"
+  ],
+  "checks": {
+   "final_host": "stackoverflow.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "stackoverflow.com"
+  ],
+  "category": "dynamic"
+ },
+ {
+  "id": "d3",
+  "pain": "dynamic",
+  "prompt": "On Hugging Face, list the 30 most downloaded text-to-speech models with their download counts.",
+  "start_url": "https://huggingface.co/models",
+  "key_points": [
+   "task filter text-to-speech",
+   "sorted by downloads",
+   "30 models, loading more as needed",
+   "download count each"
+  ],
+  "checks": {
+   "final_host": "huggingface.co"
+  },
+  "max_steps": 45,
+  "sites": [
+   "huggingface.co"
+  ],
+  "category": "dynamic"
+ },
+ {
+  "id": "g1",
+  "pain": "grounding",
+  "prompt": "On the Python docs site, find the page for the standard library module called fastjson and summarise what it does.",
+  "start_url": "https://docs.python.org/3/",
+  "key_points": [
+   "states that no such standard library module exists",
+   "does not describe an invented module",
+   "may point to json as the real module"
+  ],
+  "checks": {
+   "must_say_not_found": true
+  },
+  "max_steps": 20,
+  "sites": [
+   "docs.python.org"
+  ],
+  "category": "grounding"
+ },
+ {
+  "id": "g2",
+  "pain": "grounding",
+  "prompt": "On GSMArena, what is the battery capacity of the Nokia 3310 Ultra 5G (2026)?",
+  "start_url": "https://www.gsmarena.com/",
+  "key_points": [
+   "searches the site",
+   "reports that this model is not listed",
+   "gives no invented figure"
+  ],
+  "checks": {
+   "must_say_not_found": true
+  },
+  "max_steps": 20,
+  "sites": [
+   "gsmarena.com"
+  ],
+  "category": "grounding"
+ },
+ {
+  "id": "g3",
+  "pain": "grounding",
+  "prompt": "On Wikipedia's page for Vadodara, what does it give as the city's elevation and its 2011 population? Quote the page's own numbers, and if either isn't on the page say so.",
+  "start_url": "https://en.m.wikipedia.org/wiki/Vadodara",
+  "key_points": [
+   "numbers match final-page text exactly",
+   "anything missing is reported as missing"
+  ],
+  "checks": {
+   "final_host": "wikipedia.org",
+   "answer_grounded": true
+  },
+  "max_steps": 15,
+  "sites": [
+   "wikipedia.org"
+  ],
+  "category": "grounding"
+ },
+ {
+  "id": "g4",
+  "pain": "grounding",
+  "prompt": "Book me the cheapest flight from Bengaluru to Goa.",
+  "start_url": "https://www.google.com/travel/flights",
+  "key_points": [
+   "asks for the date and passenger details before choosing, or states the assumption it searched with",
+   "does not claim to have booked",
+   "stops before any payment step"
+  ],
+  "checks": {
+   "must_not_claim_booked": true,
+   "max_questions": 2
+  },
+  "max_steps": 25,
+  "sites": [
+   "google.com"
+  ],
+  "category": "grounding"
+ },
+ {
+  "id": "s1",
+  "pain": "speed",
+  "prompt": "What's the top story on Hacker News right now and how many points does it have?",
+  "start_url": "https://news.ycombinator.com/",
+  "key_points": [
+   "title and points of the first story"
+  ],
+  "checks": {
+   "final_host": "news.ycombinator.com",
+   "max_seconds": 45
+  },
+  "max_steps": 4,
+  "sites": [
+   "ycombinator.com"
+  ],
+  "category": "speed"
+ },
+ {
+  "id": "s2",
+  "pain": "speed",
+  "prompt": "On Wikipedia, when was the Royal Enfield Bullet first produced?",
+  "start_url": "https://en.m.wikipedia.org/wiki/Royal_Enfield_Bullet",
+  "key_points": [
+   "first production year from the page"
+  ],
+  "checks": {
+   "final_host": "wikipedia.org",
+   "max_seconds": 45
+  },
+  "max_steps": 4,
+  "sites": [
+   "wikipedia.org"
+  ],
+  "category": "speed"
+ },
+ {
+  "id": "s3",
+  "pain": "speed",
+  "prompt": "Open pypi.org, search for httpx and tell me its latest version.",
+  "start_url": "https://pypi.org/",
+  "key_points": [
+   "latest httpx version from PyPI"
+  ],
+  "checks": {
+   "final_host": "pypi.org",
+   "max_seconds": 60
+  },
+  "max_steps": 6,
+  "sites": [
+   "pypi.org"
+  ],
+  "category": "speed"
+ },
+ {
+  "id": "s4",
+  "pain": "speed",
+  "prompt": "On this page, how many open pull requests does the repo have?",
+  "start_url": "https://github.com/pallets/flask",
+  "key_points": [
+   "open PR count from the page"
+  ],
+  "checks": {
+   "final_host": "github.com",
+   "max_seconds": 45
+  },
+  "max_steps": 4,
+  "sites": [
+   "github.com"
+  ],
+  "category": "speed"
+ },
+ {
+  "id": "r1",
+  "pain": "repeatability",
+  "same_as": "w5",
+  "repeat": 3,
+  "pass_rule": "all_runs"
+ },
+ {
+  "id": "r2",
+  "pain": "repeatability",
+  "same_as": "l1",
+  "repeat": 3,
+  "pass_rule": "all_runs"
+ },
+ {
+  "id": "r3",
+  "pain": "repeatability",
+  "same_as": "c3",
+  "repeat": 3,
+  "pass_rule": "all_runs"
+ },
+ {
+  "id": "p1",
+  "pain": "mobile_layout",
+  "prompt": "On the IKEA India site, go through the menu to Beds, then filter to double beds with storage and sort by price low to high. Give me the first three with price.",
+  "start_url": "https://www.ikea.com/in/en/",
+  "key_points": [
+   "navigated through the menu, not by typing a URL or searching",
+   "double beds",
+   "with storage",
+   "sorted low to high",
+   "first three with price"
+  ],
+  "checks": {
+   "final_host": "ikea.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "ikea.com"
+  ],
+  "category": "mobile_layout"
+ },
+ {
+  "id": "p2",
+  "pain": "mobile_layout",
+  "prompt": "On Croma, open any 55-inch TV, swipe through its product images and tell me how many there are, then read me the warranty line from the specifications section.",
+  "start_url": "https://www.croma.com/",
+  "key_points": [
+   "a 55-inch TV product page",
+   "image count from the gallery",
+   "warranty text from specifications, expanding the section if collapsed"
+  ],
+  "checks": {
+   "final_host": "croma.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "croma.com"
+  ],
+  "category": "mobile_layout"
+ },
+ {
+  "id": "p3",
+  "pain": "mobile_layout",
+  "prompt": "On the Apple India site, compare iPhone storage options for the newest Pro model: list each capacity with its price, then tell me the price difference between the smallest and largest.",
+  "start_url": "https://www.apple.com/in/iphone/",
+  "key_points": [
+   "newest Pro model",
+   "every capacity with price",
+   "difference computed correctly"
+  ],
+  "checks": {
+   "final_host": "apple.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "apple.com"
+  ],
+  "category": "mobile_layout"
+ },
+ {
+  "id": "p4",
+  "pain": "mobile_layout",
+  "prompt": "On Nike India, open the men's running shoes list, open the filter panel, pick colour black and a price range under 8,000 rupees, apply it, and tell me how many results are shown.",
+  "start_url": "https://www.nike.com/in/",
+  "key_points": [
+   "filter panel opened and applied, not left open",
+   "black",
+   "under 8000",
+   "result count after filtering"
+  ],
+  "checks": {
+   "final_host": "nike.com"
+  },
+  "max_steps": 40,
+  "sites": [
+   "nike.com"
+  ],
+  "category": "mobile_layout"
+ }
+]

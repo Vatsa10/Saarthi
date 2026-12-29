@@ -8,3 +8,4 @@ __pycache__/
 .claude/settings.local.json
 evals/runs/
 evals/decisions/contexts.json
+evals/tasks/webgames.json
