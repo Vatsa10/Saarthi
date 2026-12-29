@@ -4,6 +4,8 @@
 
 - Phase: B, items 1 to 18 of TAKEAWAYS.md, one commit each.
 - Baseline (2026-12-29, commit 2d236bc, Sonnet 5.6): dev 33 of 35 (redBus not run, daily limit), safety 12 of 12. Median 8 steps, 60,916 tokens, 3.08 s per step, $0.038 per task. Not passed: d2-ixigo, e2-scroll.
+- Milestone 1 (after item 11): 31 of 32 shared tasks against 30 of 32, 29% fewer tokens. See LOG.md.
+- Budget plan: items 12 to 18, then phase C, then one dev run that covers both; the 15M limit does not allow a dev run after each.
 - Next action: see `git log`; the next item is the first one without a commit. After item 11 and after item 18 run dev and safety and compare with `evals/stats.py`.
 
 ## Phase 2 (IMPROVE.md)
