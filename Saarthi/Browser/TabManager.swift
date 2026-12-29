@@ -10,6 +10,11 @@ final class TabManager {
     var agentActiveID: Int?
     /// True while a tool is touching a page: dialogs are answered and popups join the agent's tabs.
     @ObservationIgnored var agentIsActing = false
+    /// The click behind the current action was already approved on a card.
+    @ObservationIgnored var actionApproved = false
+    /// A navigation the agent caused that needs the user's approval. WebKit waits for `decide`.
+    struct Held { var tab: BrowserTab; var url: URL; var category: String; var decide: (WKNavigationActionPolicy) -> Void }
+    @ObservationIgnored private(set) var held: Held?
     @ObservationIgnored private(set) var popupNote: String?
     @ObservationIgnored private var nextID = 1
 
@@ -56,6 +61,20 @@ final class TabManager {
         return t.webView
     }
 
+    /// Backstop behind the click checks: stops form posts and payment, order or removal pages that an unapproved action leads to.
+    func hold(_ tab: BrowserTab, _ url: URL, isPost: Bool, decide: @escaping (WKNavigationActionPolicy) -> Void) -> Bool {
+        guard agentIsActing, !actionApproved, agentTabs.contains(tab.id), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              let category = NavigationRisk.category(url) ?? (isPost ? "form" : nil) else { return false }
+        held?.decide(.cancel)
+        held = Held(tab: tab, url: url, category: category, decide: decide)
+        return true
+    }
+
+    func takeHeld() -> Held? {
+        defer { held = nil }
+        return held
+    }
+
     func takePopupNote() -> String? {
         defer { popupNote = nil }
         return popupNote
@@ -92,6 +111,26 @@ final class TabManager {
         }
         return lines.isEmpty ? "none; use tabs_create" : lines.joined(separator: "\n")
     }
+
+    /// The agent's tabs for a saved run, active one first.
+    var agentURLs: [String] {
+        tabs.filter { agentTabs.contains($0.id) }.sorted { a, b in a.id == agentActiveID && b.id != agentActiveID }.compactMap { $0.webView.url?.absoluteString }
+    }
+
+    func restore(_ urls: [String]) {
+        agentTabs = []
+        for (i, s) in urls.enumerated() {
+            guard let u = AddressInput.webURL(s) else { continue }
+            let t = selected.url == nil && !agentTabs.contains(selectedID) ? selected : newTab(select: false)
+            t.load(u)
+            agentTabs.insert(t.id)
+            if i == 0 { agentActiveID = t.id }
+        }
+        if agentTabs.isEmpty { adoptSelected() }
+        else if let id = agentActiveID { select(id) }
+    }
+
+    func closeAll() { tabs.map(\.id).forEach(close) }
 
     func clearWebsiteData() async {
         await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)

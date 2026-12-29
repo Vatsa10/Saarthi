@@ -19,6 +19,9 @@ struct Chat: Equatable {
     var items: [ChatItem] = []
     var usage = Usage()
     var context = ContextManager()
+    /// Survive compaction and summaries word for word.
+    var todo: [TodoItem] = []
+    var notes: [Note] = []
 }
 
 struct ChatStore {
@@ -32,6 +35,8 @@ struct ChatStore {
         var userTexts: [String]
         var items: [ChatItem]
         var usage: Usage
+        var todo: [TodoItem]?
+        var notes: [Note]?
     }
 
     /// Images become stubs on disk. That edits history, so thinking is dropped from the saved copy when there were any.
@@ -44,7 +49,7 @@ struct ChatStore {
         if hadImage { c.stripThinking() }
         let f = File(messages: c.messages.map { m in
             .init(role: m.role, content: m.content.map(\.json), stubs: m.content.map { if case .toolResult(let r) = $0 { return r.stub } else { return "" } })
-        }, system: chat.system, javascript: chat.javascript, userTexts: chat.userTexts, items: chat.items, usage: chat.usage)
+        }, system: chat.system, javascript: chat.javascript, userTexts: chat.userTexts, items: chat.items, usage: chat.usage, todo: chat.todo, notes: chat.notes)
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(f).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -56,8 +61,8 @@ struct ChatStore {
         let messages = f.messages.map { m in Message(role: m.role, content: zip(m.content, m.stubs).map { Self.block($0, stub: $1) }) }
         var c = Conversation(messages)
         guard c.problem == nil else { return nil }
-        c.closePending(reason: "The app was closed before this ran.")
-        return Chat(conversation: c, system: f.system, javascript: f.javascript, userTexts: f.userTexts, items: f.items, usage: f.usage)
+        c.closePending(reason: "the app restarted; the page may have changed, read it again")
+        return Chat(conversation: c, system: f.system, javascript: f.javascript, userTexts: f.userTexts, items: f.items, usage: f.usage, todo: f.todo ?? [], notes: f.notes ?? [])
     }
 
     func clear() { try? FileManager.default.removeItem(at: url) }

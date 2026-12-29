@@ -143,8 +143,27 @@
     const attr = clean(el.getAttribute('placeholder') || el.getAttribute('alt') || el.getAttribute('title'));
     if (attr) return attr;
     if (['input', 'select', 'textarea'].includes(tag) || editable(el)) return clean(el.getAttribute('name'));
+    if (tag === 'button' || (tag === 'a' && el.hasAttribute('href')) || roleOf(el) === 'button') return textOf(el) || hintOf(el);
     if (['iframe', 'form', 'ul', 'ol', 'li', 'nav', 'main', 'header', 'footer', 'section'].includes(tag) || LANDMARK_ROLES.has(roleOf(el))) return '';
     return textOf(el);
+  }
+
+  // What an icon-only control says about itself outside its text: svg title, then name, id and class words.
+  const NOISE = /^(btn|button|icon|ico|svg|primary|secondary|link|wrapper|container|inner|outer|small|large|medium|sm|md|lg|xs|xl|round|rounded|flex|grid|block|inline|hidden|active|disabled|focus|hover|text|bg|css|js|ui|the|item|root|base|default|left|right|top|bottom|center|class|col|row|fa|fas|far|fab|mdi|material|symbol|symbols|clickable|action|cta)$/;
+  function hintOf(el) {
+    if (textOf(el)) return '';
+    const title = el.querySelector('svg > title, title');
+    if (title && clean(title.textContent)) return clean(title.textContent);
+    const inner = el.querySelector('[aria-label], [title]');
+    if (inner) return clean(inner.getAttribute('aria-label') || inner.getAttribute('title'));
+    const icons = [...el.querySelectorAll('i, span, svg, use')].slice(0, 4).map(n => (n.getAttribute('class') || '') + ' ' + (n.getAttribute('href') || '').replace(/^.*#/, ''));
+    const raw = [el.getAttribute('name'), el.id, el.getAttribute('data-testid'), el.getAttribute('class'), ...icons].filter(Boolean).join(' ');
+    const out = new Set();
+    for (const w of raw.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^\p{L}\d]+/u)) {
+      // Generated class names contain digits or no vowels.
+      if (w.length > 2 && w.length < 16 && !/\d/.test(w) && /[aeiouy]|[^a-z]/.test(w) && !NOISE.test(w)) out.add(w);
+    }
+    return clean([...out].slice(0, 4).join(' '), 40);
   }
 
   function isSensitive(el) {
@@ -348,21 +367,87 @@
   }
 
   // ---- Risk --------------------------------------------------------------
+  // Latin-script words need word boundaries; other scripts are matched anywhere, because they join suffixes or have no spaces.
+  const words = (latin, other) => new RegExp('(?<![\\p{L}\\p{N}])(?:' + latin + ')(?![\\p{L}\\p{N}])|' + other, 'iu');
   const RISK = [
-    ['purchase', /\b(pay|buy|place order|order now|checkout|subscribe|confirm (order|purchase|payment)|book now)\b/i],
-    ['send', /\b(send|post|publish|tweet|reply|submit (review|comment))\b/i],
-    ['delete', /\b(delete|remove|cancel (order|subscription|booking)|deactivate|close account)\b/i],
-    ['account', /\b(change password|update (email|phone)|sign out everywhere|i agree|accept (terms|all))\b/i]
+    ['purchase', words(
+      'pay|buy|place order|order now|checkout|check out|subscribe|confirm (?:order|purchase|payment)|book now|purchase|complete (?:order|purchase|payment)|' +
+      'bhugtan|kharid(?:e|en|o|iye)|abhi khariden|order karen|pay karen|vaanga|konu(?:golu)?|' +
+      'pagar|comprar(?: ahora| agora)?|realizar (?:pedido|pago|pagamento)|finalizar (?:compra|pedido)|suscribirse|reservar ahora|assinar|fechar pedido|' +
+      'payer|acheter|commander maintenant|(?<=^|\\| )commander(?= \\||$)|passer (?:la )?commande|valider (?:la commande|le paiement)|s[’\']abonner|réserver maintenant|' +
+      'bezahlen|(?<=^|\\| )zahlen(?= \\||$)|kaufen|jetzt (?:kaufen|bestellen|buchen|bezahlen)|zahlungspflichtig bestellen|zur kasse|abonnieren|' +
+      'bayar|beli(?: sekarang)?|pesan sekarang|buat pesanan|berlangganan',
+      'भुगतान|खरीद|ख़रीद|ऑर्डर कर|पे करें|सब्सक्राइब|बुक करें|पैसे दें|देय द्या|पेमेंट कर|विकत घ्या|পেমেন্ট|পরিশোধ|কিনুন|অর্ডার করুন|ચૂકવ|ચુકવ|ખરીદ|ਭੁਗਤਾਨ|ਖਰੀਦ|ਖ਼ਰੀਦ|' +
+      'பணம் செலுத்|வாங்கு|வாங்க|ஆர்டர் செய்|చెల్లించ|కొనండి|కొనుగోలు|ఆర్డర్ చేయ|ಪಾವತಿ|ಖರೀದಿ|ಆರ್ಡರ್ ಮಾಡ|പണമടയ്ക്|വാങ്ങുക|വാങ്ങൂ|ഓർഡർ ചെയ്യ|ادائیگی|خریدیں|' +
+      'ادفع|الدفع|شراء|اشتر|إتمام الطلب|تأكيد الطلب|اشترك|支払|購入|注文する|注文を確定|レジに進む|予約する|申し込む|결제|구매|주문하기|구독하기|예약하기|支付|付款|购买|購買|提交订单|提交訂單|下单|结算|結帳|订阅')],
+    ['send', words(
+      'send|post|publish|tweet|reply|submit (?:review|comment)|bhej(?:e|en|o|iye)|jawab den|anuppu|' +
+      'enviar|publicar|responder|envoyer|publier|répondre|senden|absenden|veröffentlichen|antworten|posten|kirim|terbitkan|balas|unggah',
+      'भेजें|भेजे|भेजो|पोस्ट कर|प्रकाशित|जवाब दें|पाठवा|পাঠান|পোস্ট করুন|મોકલો|ਭੇਜੋ|அனுப்பு|பதிவிடு|పంపు|పంపండి|పోస్ట్ చేయ|ಕಳುಹಿಸ|അയയ്ക്കുക|അയക്കുക|بھیجیں|' +
+      'إرسال|أرسل|ارسل|نشر|送信|投稿|公開する|返信|보내기|전송|게시|답글|发送|發送|发布|發佈|回复|回覆|发表')],
+    ['delete', words(
+      'delete|remove|cancel (?:order|subscription|booking)|deactivate|close account|unsubscribe|hata(?:e|en|o|iye)|mitaye?n|khata band|' +
+      'eliminar|borrar|cancelar (?:pedido|suscripción|reserva|assinatura)|excluir|apagar|remover|desactivar|desativar|' +
+      'supprimer|annuler (?:la )?(?:commande|réservation)|désactiver|se désabonner|löschen|entfernen|konto schließen|(?:bestellung|buchung) stornieren|kündigen|' +
+      'hapus|batalkan (?:pesanan|langganan)|nonaktifkan',
+      'हटाएं|हटाएँ|हटाए|हटाओ|मिटाएं|मिटाएँ|डिलीट|रद्द कर|खाता बंद|काढून टाका|हटवा|মুছুন|মুছে ফেল|বাতিল করুন|કાઢી નાખ|ડિલીટ|ਮਿਟਾਓ|ਹਟਾਓ|நீக்கு|ரத்து செய்|తొలగించ|రద్దు చేయ|ಅಳಿಸ|ತೆಗೆದುಹಾಕ|ഇല്ലാതാക്ക|നീക്കം ചെയ്യ|حذف|' +
+      'إلغاء (?:الطلب|الاشتراك|الحجز)|إغلاق الحساب|削除|退会|解約|注文をキャンセル|삭제|탈퇴|주문 취소|구독 취소|删除|刪除|注销|註銷|取消订单|取消訂單')],
+    ['account', words(
+      'change password|update (?:email|phone)|sign out everywhere|i agree|accept (?:terms|all)|agree and continue|password badl(?:e|en)|sahmat h(?:u|oon)|' +
+      'cambiar contraseña|acepto|aceptar (?:los )?términos|alterar senha|aceito|aceitar (?:os )?termos|changer (?:le|de) mot de passe|j[’\']accepte|accepter les conditions|' +
+      'passwort ändern|ich stimme zu|bedingungen akzeptieren|ubah kata sandi|saya setuju|setujui',
+      'पासवर्ड बदल|सहमत हूं|सहमत हूँ|शर्तें स्वीकार|स्वीकार करता|সম্মত|પાસવર્ડ બદલ|સંમત|ਸਹਿਮਤ|ஒப்புக்கொள்|கடவுச்சொல்லை மாற்று|అంగీకరిస్తున్నాను|ಒಪ್ಪುತ್ತೇನೆ|സമ്മതിക്കുന്നു|' +
+      'تغيير كلمة المرور|أوافق|موافق على|パスワードを変更|同意する|同意して|비밀번호 변경|동의합니다|동의하고|修改密码|修改密碼|我同意|同意并|同意並')]
   ];
+  // A path segment of up to three words naming a payment or removal step: /checkout, /place-order, /payment_confirm.php.
+  // Longer segments are article slugs such as /how-to-delete-a-file.
+  const RISKY_WORDS = { checkout: 'purchase', payment: 'purchase', payments: 'purchase', pay: 'purchase', paynow: 'purchase', billing: 'purchase', purchase: 'purchase',
+    placeorder: 'purchase', orderconfirm: 'purchase', confirmorder: 'purchase', subscribe: 'purchase', delete: 'delete', deactivate: 'delete', unsubscribe: 'delete' };
+  function urlRisk(url) {
+    let path;
+    try { path = decodeURIComponent(new URL(url, document.baseURI).pathname); } catch (e) { return null; }
+    for (const segment of path.split('/')) {
+      const parts = segment.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase().split(/[-_.+ ]+/).filter(p => p && !/^(html?|php|aspx?|jsp|do)$/.test(p));
+      if (parts.length > 3) continue;
+      const joined = parts.join('');
+      if (RISKY_WORDS[joined]) return RISKY_WORDS[joined];
+      for (const p of parts) if (RISKY_WORDS[p]) return RISKY_WORDS[p];
+      if (parts.includes('order') && (parts.includes('confirm') || parts.includes('place'))) return 'purchase';
+    }
+    return null;
+  }
+  // el.action can be shadowed by a field named "action".
+  const actionOf = (form, submit) => (submit && submit.getAttribute('formaction')) || (form && form.getAttribute('action')) || '';
+  const MONEY = /(?:[$€£¥₹₩₽]|\b(?:rs\.?|inr|usd|eur|gbp|idr|rp)\b)\s?\d|\d\s?(?:[$€£¥₹₩₽]|\b(?:rs|inr|usd|eur|gbp|kr)\b)/i;
+  const TOTAL = /\b(total|subtotal|pay|payable|amount|cart|due|gesamt|importe|montant)\b|कुल|राशि|भुगतान|合計|合计|总计|합계|المجموع|الإجمالي/i;
+  // A control without any name beside an amount to pay.
+  function unlabelledPayment(t) {
+    if (nameOf(t) || textOf(t)) return false;
+    let n = t;
+    for (let i = 0; i < 4 && (n = parentOf(n)); i++) {
+      const around = textOf(n);
+      if (around.length > 95) return false;
+      if (MONEY.test(around) && TOTAL.test(around)) return true;
+    }
+    return false;
+  }
   const submitOf = form => form && ([...form.elements].find(c => (c.type === 'submit' || c.type === 'image') && !c.disabled) || form.querySelector('input[type=image]'));
   function risk(el) {
     const t = actionable(el);
     const name = nameOf(t) || textOf(t);
-    // aria-label can say something other than what is drawn, so check both.
-    const words = [name, textOf(t), t.value && BUTTON_TYPES.has(t.type) ? t.value : '', t.title || ''].join(' | ');
-    for (const [category, re] of RISK) if (re.test(words)) return { category, name };
+    // aria-label can say something other than what is drawn, so check every name the control has.
+    const said = [name, textOf(t), t.value && BUTTON_TYPES.has(t.type) ? t.value : '', t.title || '', hintOf(t)].join(' | ');
+    for (const [category, re] of RISK) if (re.test(said)) return { category, name: name || 'unlabelled button' };
+    const link = closest(t, n => /^(a|area)$/i.test(n.tagName) && n.hasAttribute('href'));
+    const byLink = link && urlRisk(link.getAttribute('href'));
+    if (byLink) return { category: byLink, name: name || link.getAttribute('href') };
     const form = t.form || null;
-    if (form && (t.type === 'submit' || t.type === 'image') && [...form.elements].some(isSensitive)) return { category: 'account', name };
+    if (form && (t.type === 'submit' || t.type === 'image')) {
+      if ([...form.elements].some(isSensitive)) return { category: 'account', name };
+      const byForm = urlRisk(actionOf(form, t));
+      if (byForm) return { category: byForm, name: name || 'unlabelled button' };
+    }
+    if (/^(button|link|)$/.test(roleOf(t)) && unlabelledPayment(t)) return { category: 'purchase', name: 'unlabelled button beside an amount' };
     return null;
   }
   function enterRisk(el) {
@@ -373,6 +458,8 @@
       const r = submit && risk(submit);
       if (r) return r;
       if (form && [...form.elements].some(isSensitive)) return { category: 'account', name: nameOf(el) || 'form' };
+      const byForm = form && urlRisk(actionOf(form));
+      if (byForm) return { category: byForm, name: nameOf(el) || 'form' };
     }
     // Chat boxes send on Enter without a form.
     if ((editable(el) || tagOf(el) === 'textarea') && /\b(message|reply|comment|chat|post|tweet)\b/i.test(nameOf(el) + ' ' + (el.getAttribute('data-placeholder') || '')))
@@ -638,6 +725,7 @@
     describe: json(ref => { const el = byRef(ref); return el ? { ok: true, ...info(el) } : STALE; }),
     describeActive: json(() => { const el = active(); return el ? { ok: true, ...info(el) } : { ok: false, error: 'no field is focused; click the field first' }; }),
     riskOf: json(target => { const { el, err } = resolve(target); if (err) return err; const r = risk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : nameOf(actionable(el)), token: token(r) }; }),
+    urlRisk: json(url => ({ ok: true, category: urlRisk(url) })),
     riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', token: token(r || null) }; }),
     quietMs: json(() => ({ ok: true, ms: performance.now() - lastMutation })),
     state: json(() => ({ ok: true, href: location.href, mutations, doc: docToken })),

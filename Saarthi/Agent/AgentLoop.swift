@@ -11,7 +11,11 @@ final class AgentLoop {
         var tokenBudget: () -> Int
         var javascript: () -> Bool
         /// The app's facts for the newest user message.
-        var context: () -> String
+        var context: (Chat) -> String
+        /// Step cap for evaluation runs; reaching it ends the run as failed.
+        var maxSteps: Int?
+        var tabs: () -> [String] = { [] }
+        var restoreTabs: ([String]) -> Void = { _ in }
     }
 
     private(set) var state = State.idle { didSet { if state != oldValue { onState(state) } } }
@@ -21,6 +25,11 @@ final class AgentLoop {
     private(set) var taskTokens = 0
     private(set) var steps = 0
     private(set) var lastError: String?
+    private(set) var run: TaskRun?
+    /// A run the last launch left unfinished.
+    private(set) var interrupted: TaskRun?
+    /// Evaluation runs record every step through this.
+    @ObservationIgnored var onEvent: (LoopEvent) async -> Void = { _ in }
 
     @ObservationIgnored let permissions: PermissionManager
     @ObservationIgnored var onState: (State) -> Void = { _ in }
@@ -28,18 +37,22 @@ final class AgentLoop {
     @ObservationIgnored private let client: AnthropicClient
     @ObservationIgnored private let tools: ToolRunning
     @ObservationIgnored private let store: ChatStore
+    @ObservationIgnored let runs: RunStore
     @ObservationIgnored private let config: Config
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var background = false
     @ObservationIgnored private var resumers: [CheckedContinuation<Void, Never>] = []
 
-    init(client: AnthropicClient, tools: ToolRunning, permissions: PermissionManager, store: ChatStore, config: Config) {
+    init(client: AnthropicClient, tools: ToolRunning, permissions: PermissionManager, store: ChatStore, runs: RunStore = RunStore(), config: Config) {
         self.client = client
         self.tools = tools
         self.permissions = permissions
         self.store = store
         self.config = config
+        self.runs = runs
         if let saved = store.load() { chat = saved }
+        interrupted = runs.takeInterrupted()
+        permissions.onCard = { [weak self] open in self?.mark(open ? .waitingUser : .running) }
     }
 
     var isActive: Bool { state != .idle }
@@ -57,15 +70,68 @@ final class AgentLoop {
             chat.conversation.stripThinking()
         }
         // The context goes first so the user's words are the last thing the model reads.
-        chat.conversation.appendUserText(config.context(), text)
+        chat.conversation.appendUserText(config.context(chat), text)
         chat.userTexts.append(text)
         chat.items.append(ChatItem(kind: .user, text: text))
-        store.save(chat)
-        taskTokens = 0
-        steps = 0
+        // A finished list belongs to the previous task; an open one may be what this message continues.
+        if chat.todo.allSatisfy({ $0.status == .done || $0.status == .blocked }) { chat.todo = [] }
+        discardInterrupted()
+        run = TaskRun(prompt: text, mode: permissions.mode.rawValue, firstItem: chat.items.count - 1)
+        begin()
+    }
+
+    private func begin() {
+        taskTokens = run?.usage.total ?? 0
+        steps = run?.steps ?? 0
         lastError = nil
         state = background ? .paused : .running
-        task = Task { await run() }
+        checkpoint()
+        task = Task { await runLoop() }
+    }
+
+    /// Continues the run that was active when the app last closed.
+    func resume() {
+        guard state == .idle, let r = interrupted else { return }
+        interrupted = nil
+        config.restoreTabs(r.tabURLs)
+        permissions.beginTask()
+        tools.beginTask()
+        run = r
+        chat.conversation.appendUserText(config.context(chat), "<system-reminder>The app restarted and your tabs were reopened with new ids. Read the page again, then continue the task.</system-reminder>")
+        begin()
+    }
+
+    func discardInterrupted() {
+        // Read first: discard writes the same property.
+        if let r = interrupted { discard(r) }
+    }
+
+    private func discard(_ r: TaskRun) {
+        var r = r
+        r.status = .stopped
+        runs.save(r)
+        interrupted = nil
+    }
+
+    private func mark(_ s: TaskRun.Status) {
+        guard state != .idle, run != nil, run?.status != s else { return }
+        run?.status = s
+        if let run { runs.save(run) }
+    }
+
+    /// Saves the chat and the run. Called after every step.
+    private func checkpoint() {
+        store.save(chat)
+        guard var r = run else { return }
+        r.steps = steps
+        r.todo = chat.todo
+        r.notes = chat.notes
+        r.items = Array(chat.items.dropFirst(r.firstItem))
+        r.tabURLs = config.tabs()
+        r.updated = Date()
+        r.error = lastError
+        run = r
+        runs.save(r)
     }
 
     func stop() {
@@ -81,7 +147,9 @@ final class AgentLoop {
         stop()
         await finished()
         permissions.beginChat()
+        discardInterrupted()
         chat = Chat()
+        run = nil
         taskTokens = 0
         steps = 0
         lastError = nil
@@ -90,6 +158,7 @@ final class AgentLoop {
 
     func addUsage(_ u: Usage) {
         chat.usage = chat.usage + u
+        if let old = run?.usage { run?.usage = old + u }
         taskTokens += u.total
     }
 
@@ -98,9 +167,11 @@ final class AgentLoop {
         background = on
         if on, state == .running {
             state = .paused
+            run?.status = .paused
+            checkpoint()
             note("Paused while the app was in the background")
         } else if !on {
-            if state == .paused { state = .running }
+            if state == .paused { state = .running; mark(.running) }
             wake()
         }
     }
@@ -120,16 +191,22 @@ final class AgentLoop {
 
     // MARK: - Loop
 
-    private func run() async {
+    private func runLoop() async {
+        var end = TaskRun.Status.done
         defer {
             streaming = ""
             status = ""
             state = .idle
             task = nil
-            store.save(chat)
+            run?.status = lastError == nil ? end : .failed
+            // Computed first: optional chaining opens write access to `run` before the right side is read.
+            let answer = chat.items.dropFirst(run?.firstItem ?? 0).last { $0.kind == .assistant }?.text
+            run?.finalAnswer = answer
+            checkpoint()
         }
-        do { try await loop() }
+        do { end = try await loop() }
         catch is CancellationError {
+            end = .stopped
             chat.conversation.closePending(reason: "Stopped by the user.")
             note("Stopped")
         } catch {
@@ -141,8 +218,9 @@ final class AgentLoop {
         }
     }
 
-    private func loop() async throws {
-        var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false
+    /// Returns how the run ended.
+    private func loop() async throws -> TaskRun.Status {
+        var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false, guardUsed = false
         var budgetEnd = config.tokenBudget()
         var repeats = LoopGuard()
 
@@ -156,15 +234,18 @@ final class AgentLoop {
                 do {
                     for call in calls {
                         try await waitUntilForeground()
-                        var r = try await tools.run(call)
+                        let began = Date()
+                        var r = if let own = harness(call) { own } else { try await tools.run(call) }
                         let verdict = repeats.record(call, r)
                         if verdict != .ok { r.content.append(.text(LoopGuard.reminder)) }
                         done.append(r)
                         chat.items.append(ChatItem(kind: .tool, text: ToolLabel.text(call, r), failed: r.isError))
+                        await onEvent(.tool(step: steps, call: call, result: r, seconds: Date().timeIntervalSince(began)))
                         if verdict == .stop {
                             chat.conversation.closePending(done: done, reason: "Not run.")
                             lastError = "Stopped: the same action gave the same result 6 times in a row (\(ToolLabel.text(call, r)))."
-                            return note(lastError!)
+                            note(lastError!)
+                            return .failed
                         }
                     }
                 } catch {
@@ -172,16 +253,17 @@ final class AgentLoop {
                     throw error
                 }
                 chat.conversation.appendToolResults(done)
-                store.save(chat)
+                checkpoint()
                 continue
             }
 
             // Check-ins before spending more.
             if let limit = permissions.mode.stepLimit, sinceCheckIn >= limit {
                 status = "Waiting for you"
-                guard await permissions.checkIn(title: "\(limit) steps done", message: "Claude is still working on this task. Continue?") else {
+                guard await permissions.checkIn(title: "\(limit) steps done", message: "Saarthi is still working on this task. Continue?") else {
                     try Task.checkCancellation()
-                    return note("Stopped after \(steps) steps")
+                    note("Stopped after \(steps) steps")
+                    return .stopped
                 }
                 sinceCheckIn = 0
             }
@@ -189,13 +271,21 @@ final class AgentLoop {
                 status = "Waiting for you"
                 guard await permissions.checkIn(title: "Token budget reached", message: "This task has used \(taskTokens.formatted()) tokens. Continue with another \(config.tokenBudget().formatted())?") else {
                     try Task.checkCancellation()
-                    return note("Stopped at the token budget")
+                    note("Stopped at the token budget")
+                    return .stopped
                 }
                 budgetEnd = taskTokens + max(config.tokenBudget(), 1)
             }
 
+            if let max = config.maxSteps, steps >= max {
+                lastError = "Step limit of \(max) reached"
+                note(lastError!)
+                return .failed
+            }
+
             status = "Thinking"
             steps += 1
+            let asked = Date()
             sinceCheckIn += 1
             let response: APIResponse
             do {
@@ -214,12 +304,13 @@ final class AgentLoop {
             try Task.checkCancellation()
             streaming = ""
             addUsage(response.usage)
+            await onEvent(.response(step: steps, response, seconds: Date().timeIntervalSince(asked)))
 
             let kept = response.stopReason == "refusal" ? false : chat.conversation.appendAssistant(response.content)
             if kept {
                 for case .text(let t) in response.content { chat.items.append(ChatItem(kind: .assistant, text: t)) }
             }
-            store.save(chat)
+            checkpoint()
 
             switch response.stopReason {
             case "tool_use", "pause_turn":
@@ -228,11 +319,16 @@ final class AgentLoop {
             case "max_tokens":
                 cutOffs += 1
                 chat.conversation.closePending(reason: "Not run: your reply was cut off.")
-                guard cutOffs <= 2 else { return note("The reply was too long and was cut off.") }
+                guard cutOffs <= 2 else {
+                    lastError = "The reply was too long and was cut off."
+                    note(lastError!)
+                    return .failed
+                }
                 chat.conversation.appendUserText("Your reply was cut off. Continue.")
             case "refusal":
-                lastError = "Claude declined this request."
-                return note(lastError!)
+                lastError = "Saarthi declined this request."
+                note(lastError!)
+                return .failed
             case "model_context_window_exceeded":
                 chat.conversation.closePending(reason: "Not run: the conversation was too long.")
                 guard !hardCompacted else { throw APIError.contextTooLong }
@@ -243,12 +339,22 @@ final class AgentLoop {
             default:
                 // end_turn, stop_sequence, or a reason this build does not know.
                 chat.conversation.closePending(reason: "Not run.")
-                return
+                let open = chat.todo.filter { $0.status == .pending || $0.status == .inProgress }
+                guard !open.isEmpty, !guardUsed else { return .done }
+                // Once per run, so it cannot loop.
+                guardUsed = true
+                chat.conversation.appendUserText("""
+                <system-reminder>These todo items are still open:
+                \(open.text)
+                Finish them, or mark them blocked with the reason (for example waiting for the user). Then give the complete final answer again.</system-reminder>
+                """)
             }
 
             switch chat.context.action(promptTokens: response.usage.prompt) {
             case .none: break
-            case .compact: ContextManager.compact(&chat.conversation)
+            case .compact:
+                ContextManager.compact(&chat.conversation)
+                await onEvent(.note("compacted"))
             case .summarise: try await summarise()
             }
         }
@@ -265,11 +371,39 @@ final class AgentLoop {
         try Task.checkCancellation()
         addUsage(reply.usage)
         guard !reply.text.isEmpty else { throw APIError.badRequest("The conversation could not be summarised. Start a new chat.") }
-        chat.conversation = ContextManager.rebuilt(userTexts: chat.userTexts, summary: reply.text, context: config.context())
+        chat.conversation = ContextManager.rebuilt(userTexts: chat.userTexts, summary: reply.text, context: config.context(chat), todo: chat.todo, notes: chat.notes)
         chat.context = ContextManager()
         note("Earlier context was summarised to save space")
-        store.save(chat)
+        await onEvent(.note("summarised"))
+        checkpoint()
     }
+
+    /// Tools that only touch the run's own state. Their results are their own compaction stubs, so they stay whole.
+    private func harness(_ c: ToolCall) -> ToolResult? {
+        func result(_ s: String, error: Bool = false) -> ToolResult { ToolResult(id: c.id, isError: error, content: [.text(s)], stub: s) }
+        switch c.name {
+        case "todo_write":
+            let raw = c.input["items"]?.array ?? []
+            let items = raw.compactMap(TodoItem.init)
+            guard items.count == raw.count else { return result("each item needs id, text and a status of pending, in_progress, done or blocked", error: true) }
+            chat.todo = items
+            return result(items.isEmpty ? "the list is empty" : items.text)
+        case "note_save":
+            guard let title = c.input["title"]?.string, let content = c.input["content"]?.string, !content.isEmpty else { return result("title and content are required", error: true) }
+            let n = Note(title: title, content: content, url: c.input["url"]?.string ?? config.tabs().first)
+            if let i = chat.notes.firstIndex(where: { $0.title == title }) { chat.notes[i] = n } else { chat.notes.append(n) }
+            return result("saved \"\(title)\" (\(chat.notes.count) notes)")
+        case "notes_read":
+            return result(chat.notes.isEmpty ? "no notes" : chat.notes.text)
+        default: return nil
+        }
+    }
+}
+
+enum LoopEvent {
+    case response(step: Int, APIResponse, seconds: Double)
+    case tool(step: Int, call: ToolCall, result: ToolResult, seconds: Double)
+    case note(String)
 }
 
 /// Text of the compact chip shown for each tool call.
@@ -288,6 +422,9 @@ enum ToolLabel {
         case "get_page_text": return "Read text"
         case "find": return "Looked for \"\(i["query"]?.string ?? "")\""
         case "form_input": return first.isEmpty ? "Filled a field" : "Filled \(first)"
+        case "todo_write": return "Updated the list"
+        case "note_save": return "Saved note \(first)"
+        case "notes_read": return "Read notes"
         case "tabs_context": return "Checked tabs"
         case "tabs_create": return "Opened a tab"
         case "update_plan": return "Proposed a plan"

@@ -67,6 +67,7 @@ extension BrowserTab: WKNavigationDelegate {
         let url = action.request.url
         let scheme = url?.scheme?.lowercased() ?? ""
         let mainFrame = action.targetFrame?.isMainFrame ?? true
+        if mainFrame, let url, manager?.hold(self, url, isPost: action.request.httpMethod == "POST", decide: decisionHandler) == true { return }
         if ["http", "https"].contains(scheme) || url?.absoluteString == "about:blank" || (!mainFrame && ["about", "blob", "data"].contains(scheme)) {
             return decisionHandler(.allow)
         }

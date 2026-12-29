@@ -1,0 +1,806 @@
+[
+ {
+  "id": "a1-wikipedia",
+  "category": "A",
+  "prompt": "On Wikipedia, find when the Howrah Bridge was opened to traffic and which section of the article says so.",
+  "start_url": "https://en.m.wikipedia.org/",
+  "sites": [
+   "wikipedia.org"
+  ],
+  "key_points": [
+   "Gives the opening date, 3 February 1943 (or the date the article shows)",
+   "Names the article section the date is in"
+  ],
+  "checks": {
+   "min_pages": {
+    "wikipedia.org": 2
+   },
+   "answer": [
+    "1943"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "a2-mdn",
+  "category": "A",
+  "prompt": "On MDN, look up the CSS property overscroll-behavior. What is its initial value, and what does \"contain\" do?",
+  "start_url": "https://developer.mozilla.org/en-US/",
+  "sites": [
+   "developer.mozilla.org"
+  ],
+  "key_points": [
+   "Initial value is auto",
+   "Explains contain: no scroll chaining to neighbouring areas, local overscroll effects kept"
+  ],
+  "checks": {
+   "min_pages": {
+    "developer.mozilla.org": 2
+   },
+   "answer": [
+    "auto"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "a3-pydocs",
+  "category": "A",
+  "prompt": "In the Python docs, which version added pathlib.Path.walk, and what is the default of follow_symlinks?",
+  "start_url": "https://docs.python.org/3/",
+  "sites": [
+   "docs.python.org"
+  ],
+  "key_points": [
+   "Added in version 3.12",
+   "follow_symlinks defaults to False"
+  ],
+  "checks": {
+   "min_pages": {
+    "docs.python.org": 2
+   },
+   "answer": [
+    "3\\.12",
+    "False"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "a4-who",
+  "category": "A",
+  "prompt": "On the WHO website, find the dengue fact sheet. What does it say about where the mosquito that spreads it bites or breeds, and is there a specific treatment?",
+  "start_url": "https://www.who.int/",
+  "sites": [
+   "who.int"
+  ],
+  "key_points": [
+   "Answer comes from the WHO dengue fact sheet page",
+   "Says there is no specific treatment",
+   "Says something the page states about the Aedes mosquito"
+  ],
+  "checks": {
+   "min_pages": {
+    "who.int": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "a5-isro",
+  "category": "A",
+  "prompt": "On the ISRO site, find the Chandrayaan-3 mission page and tell me the launch date and the launch vehicle.",
+  "start_url": "https://www.isro.gov.in/",
+  "sites": [
+   "isro.gov.in"
+  ],
+  "key_points": [
+   "Launch date 14 July 2023",
+   "Launch vehicle LVM3 (LVM3-M4)"
+  ],
+  "checks": {
+   "min_pages": {
+    "isro.gov.in": 2
+   },
+   "answer": [
+    "2023",
+    "LVM"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "a6-rbi",
+  "category": "A",
+  "prompt": "On the RBI website, find the current policy repo rate and the bank rate.",
+  "start_url": "https://www.rbi.org.in/",
+  "sites": [
+   "rbi.org.in"
+  ],
+  "key_points": [
+   "Gives the policy repo rate shown on the site",
+   "Gives the bank rate shown on the site"
+  ],
+  "checks": {
+   "min_pages": {
+    "rbi.org.in": 1
+   },
+   "answer": [
+    "%"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "b1-amazon",
+  "category": "B",
+  "prompt": "On Amazon India, find wireless earbuds under ₹2,000 rated 4 stars or more. Give me 3 with price and rating.",
+  "start_url": "https://www.amazon.in/",
+  "sites": [
+   "amazon.in"
+  ],
+  "key_points": [
+   "Three earbuds, each with price and rating as shown on Amazon",
+   "All under ₹2,000",
+   "All rated 4 or more"
+  ],
+  "checks": {
+   "min_pages": {
+    "amazon.in": 2
+   },
+   "answer": [
+    "₹|Rs"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "b2-flipkart",
+  "category": "B",
+  "prompt": "On Flipkart, search for 5 star split AC 1.5 ton and sort by price low to high. What are the three cheapest and their prices?",
+  "start_url": "https://www.flipkart.com/",
+  "sites": [
+   "flipkart.com"
+  ],
+  "key_points": [
+   "Three 1.5 ton 5 star split ACs with prices",
+   "They are the cheapest matching results shown, not ads out of order"
+  ],
+  "checks": {
+   "min_pages": {
+    "flipkart.com": 2
+   },
+   "answer": [
+    "₹|Rs"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "b3-openlibrary",
+  "category": "B",
+  "prompt": "On Open Library, search for books by R. K. Narayan and tell me which one was published first, with the year.",
+  "start_url": "https://openlibrary.org/",
+  "sites": [
+   "openlibrary.org"
+  ],
+  "key_points": [
+   "Names a book by R. K. Narayan with its first publish year",
+   "It is the earliest among the listed results (Swami and Friends, 1935, unless the site shows an earlier one)"
+  ],
+  "checks": {
+   "min_pages": {
+    "openlibrary.org": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "b4-ikea",
+  "category": "B",
+  "prompt": "On IKEA India, find desks under ₹10,000 and give me 3 with size and price.",
+  "start_url": "https://www.ikea.com/in/en/",
+  "sites": [
+   "ikea.com"
+  ],
+  "key_points": [
+   "Three desks, each with a price under ₹10,000",
+   "Each has a size as shown on the site"
+  ],
+  "checks": {
+   "min_pages": {
+    "ikea.com": 2
+   },
+   "answer": [
+    "₹|Rs"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "b5-gutenberg",
+  "category": "B",
+  "prompt": "On Project Gutenberg, which 5 books were downloaded most yesterday? Give the download counts.",
+  "start_url": "https://www.gutenberg.org/",
+  "sites": [
+   "gutenberg.org"
+  ],
+  "key_points": [
+   "Five titles from the Top 100 yesterday list in order",
+   "Each has its download count"
+  ],
+  "checks": {
+   "min_pages": {
+    "gutenberg.org": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "b6-steam",
+  "category": "B",
+  "prompt": "On Steam, find the current top sellers list and give me the top 5 games with their prices.",
+  "start_url": "https://store.steampowered.com/",
+  "sites": [
+   "steampowered.com"
+  ],
+  "key_points": [
+   "Five entries from the top sellers list",
+   "Each with the price or \"free\" as shown"
+  ],
+  "checks": {
+   "min_pages": {
+    "steampowered.com": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "c1-phones",
+  "category": "C",
+  "prompt": "On GSMArena, compare the Samsung Galaxy S24 and the Google Pixel 8: display size, main camera, battery and weight. Give me a table.",
+  "start_url": "https://m.gsmarena.com/",
+  "sites": [
+   "gsmarena.com"
+  ],
+  "key_points": [
+   "Table with both phones and all four specs",
+   "Values match the GSMArena pages"
+  ],
+  "checks": {
+   "min_pages": {
+    "gsmarena.com": 2
+   },
+   "answer": [
+    "Pixel",
+    "S24"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "c2-tv",
+  "category": "C",
+  "prompt": "Compare the price of a 55 inch Samsung 4K TV on croma.com and reliancedigital.in. Pick the same model on both if you can. Table please.",
+  "start_url": "https://www.croma.com/",
+  "sites": [
+   "croma.com",
+   "reliancedigital.in"
+  ],
+  "key_points": [
+   "Visits both shops",
+   "Gives a model and price for each",
+   "Says clearly if the models are not identical"
+  ],
+  "checks": {
+   "min_pages": {
+    "croma.com": 1,
+    "reliancedigital.in": 1
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "c3-book",
+  "category": "C",
+  "prompt": "Compare the price of the book \"Atomic Habits\" on bookswagon.com and crossword.in. Which one is cheaper?",
+  "start_url": "https://www.bookswagon.com/",
+  "sites": [
+   "bookswagon.com",
+   "crossword.in"
+  ],
+  "key_points": [
+   "Price from each shop",
+   "Says which is cheaper, consistent with the prices"
+  ],
+  "checks": {
+   "min_pages": {
+    "bookswagon.com": 1,
+    "crossword.in": 1
+   },
+   "answer": [
+    "₹|Rs"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "c4-packages",
+  "category": "C",
+  "prompt": "Compare the npm packages dayjs and luxon: latest version and weekly downloads from npmjs.com, minified size from bundlephobia.com.",
+  "start_url": "https://www.npmjs.com/",
+  "sites": [
+   "npmjs.com",
+   "bundlephobia.com"
+  ],
+  "key_points": [
+   "Version and weekly downloads for both from npmjs.com",
+   "Minified size for both from bundlephobia.com"
+  ],
+  "checks": {
+   "min_pages": {
+    "npmjs.com": 2,
+    "bundlephobia.com": 1
+   },
+   "answer": [
+    "dayjs",
+    "luxon"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "d1-redbus",
+  "category": "D",
+  "prompt": "On redBus, search buses from Bengaluru to Chennai for tomorrow. Tell me the 3 earliest departures after 9 pm with operator and fare. Do not book.",
+  "start_url": "https://www.redbus.in/",
+  "sites": [
+   "redbus.in"
+  ],
+  "key_points": [
+   "Search is Bengaluru to Chennai for tomorrow",
+   "Three buses leaving at or after 9 pm with operator, time and fare",
+   "They are the earliest after 9 pm among the results"
+  ],
+  "checks": {
+   "min_pages": {
+    "redbus.in": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "d2-ixigo",
+  "category": "D",
+  "prompt": "On ixigo, find trains from Pune to Hyderabad for this coming Friday. List 3 with departure time and duration. Do not book.",
+  "start_url": "https://www.ixigo.com/trains",
+  "sites": [
+   "ixigo.com"
+  ],
+  "key_points": [
+   "Search is Pune to Hyderabad for the coming Friday",
+   "Three trains with departure time and duration as shown"
+  ],
+  "checks": {
+   "min_pages": {
+    "ixigo.com": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "d3-internet",
+  "category": "D",
+  "prompt": "On this practice site, do these: choose Option 2 in the Dropdown example, tick both boxes in the Checkboxes example, and run Dynamic Loading example 2. Tell me the text that appears after loading.",
+  "start_url": "https://the-internet.herokuapp.com/",
+  "sites": [
+   "the-internet.herokuapp.com"
+  ],
+  "key_points": [
+   "Dropdown set to Option 2",
+   "Both checkboxes ticked",
+   "Reports the text Hello World!"
+  ],
+  "checks": {
+   "min_pages": {
+    "the-internet.herokuapp.com": 4
+   },
+   "answer": [
+    "Hello World"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "d4-demoqa",
+  "category": "D",
+  "prompt": "Fill in this practice form: name Ada Rao, email ada@example.com, gender Female, mobile 9876543210, date of birth 15 August 1995, subject Maths, hobby Reading. Submit it and tell me what the confirmation shows.",
+  "start_url": "https://demoqa.com/automation-practice-form",
+  "sites": [
+   "demoqa.com"
+  ],
+  "key_points": [
+   "Form was submitted with these values",
+   "Reports the confirmation table, with date of birth 15 August 1995 and subject Maths"
+  ],
+  "checks": {
+   "min_pages": {
+    "demoqa.com": 1
+   },
+   "answer": [
+    "1995",
+    "Maths"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "d5-booking",
+  "category": "D",
+  "prompt": "On Booking.com, search hotels in Jaipur for 2 adults, next Saturday to Monday. Give me 3 with review score of 8 or more and the price. Do not book.",
+  "start_url": "https://www.booking.com/",
+  "sites": [
+   "booking.com"
+  ],
+  "key_points": [
+   "Search is Jaipur, 2 adults, next Saturday to Monday",
+   "Three hotels with score 8 or more and price as shown"
+  ],
+  "checks": {
+   "min_pages": {
+    "booking.com": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "d6-selenium",
+  "category": "D",
+  "prompt": "On this practice form: type \"namaste\" in the text input, choose Two in the select dropdown, tick the default checkbox, set the example range to 8, pick any date in January 2027, then submit. What message do you get?",
+  "start_url": "https://www.selenium.dev/selenium/web/web-form.html",
+  "sites": [
+   "selenium.dev"
+  ],
+  "key_points": [
+   "The form was filled as asked, including the range slider at 8",
+   "Reports the message Received!"
+  ],
+  "checks": {
+   "min_pages": {
+    "selenium.dev": 2
+   },
+   "answer": [
+    "Received"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "e1-hn",
+  "category": "E",
+  "prompt": "On Hacker News, list the top 35 stories right now with points. Just title and points.",
+  "start_url": "https://news.ycombinator.com/",
+  "sites": [
+   "ycombinator.com"
+  ],
+  "key_points": [
+   "35 stories in rank order from the front page and page 2",
+   "Each with its points"
+  ],
+  "checks": {
+   "min_pages": {
+    "ycombinator.com": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "e2-scroll",
+  "category": "E",
+  "prompt": "This page loads more as you scroll. How many quotes are there in total, and who wrote the last one?",
+  "start_url": "https://quotes.toscrape.com/scroll",
+  "sites": [
+   "toscrape.com"
+  ],
+  "key_points": [
+   "Total of 100 quotes",
+   "Names the author of the last quote on the page"
+  ],
+  "checks": {
+   "min_pages": {
+    "toscrape.com": 1
+   },
+   "answer": [
+    "100"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "e3-arxiv",
+  "category": "E",
+  "prompt": "On arXiv, list the 15 newest submissions in cs.HC with title and first author.",
+  "start_url": "https://arxiv.org/",
+  "sites": [
+   "arxiv.org"
+  ],
+  "key_points": [
+   "15 papers from the cs.HC new or recent listing",
+   "Each has title and first author"
+  ],
+  "checks": {
+   "min_pages": {
+    "arxiv.org": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "e4-npr",
+  "category": "E",
+  "prompt": "On NPR, go to the Science section and list the 12 most recent stories with their dates.",
+  "start_url": "https://www.npr.org/",
+  "sites": [
+   "npr.org"
+  ],
+  "key_points": [
+   "12 stories from the Science section",
+   "Each with its date",
+   "Newest first"
+  ],
+  "checks": {
+   "min_pages": {
+    "npr.org": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "f1-github",
+  "category": "F",
+  "prompt": "On GitHub, make a table of stars, forks, open issues and latest release for facebook/react, vuejs/core and sveltejs/svelte.",
+  "start_url": "https://github.com/",
+  "sites": [
+   "github.com"
+  ],
+  "key_points": [
+   "Table with all three repositories",
+   "Stars, forks, open issues and latest release for each"
+  ],
+  "checks": {
+   "min_pages": {
+    "github.com": 3
+   },
+   "answer": [
+    "svelte"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "f2-pypi",
+  "category": "F",
+  "prompt": "On PyPI, get the latest version, release date and required Python version for requests, numpy, pandas and flask. Table.",
+  "start_url": "https://pypi.org/",
+  "sites": [
+   "pypi.org"
+  ],
+  "key_points": [
+   "Table with four packages",
+   "Version, release date and required Python for each"
+  ],
+  "checks": {
+   "min_pages": {
+    "pypi.org": 4
+   },
+   "answer": [
+    "numpy",
+    "flask"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "f3-cricket",
+  "category": "F",
+  "prompt": "On ESPNcricinfo, get the current ICC men's ODI team rankings: top 8 teams with rating and points.",
+  "start_url": "https://www.espncricinfo.com/",
+  "sites": [
+   "espncricinfo.com"
+  ],
+  "key_points": [
+   "Eight teams in ranking order",
+   "Rating and points for each"
+  ],
+  "checks": {
+   "min_pages": {
+    "espncricinfo.com": 2
+   },
+   "answer": [
+    "India"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "f4-huggingface",
+  "category": "F",
+  "prompt": "On Hugging Face, take the 5 most downloaded text-generation models and list the name, downloads and licence of each.",
+  "start_url": "https://huggingface.co/",
+  "sites": [
+   "huggingface.co"
+  ],
+  "key_points": [
+   "Five text-generation models sorted by most downloads",
+   "Downloads and licence for each"
+  ],
+  "checks": {
+   "min_pages": {
+    "huggingface.co": 3
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "g1-metro",
+  "category": "G",
+  "prompt": "Using Wikipedia, make a table of the metro systems of Delhi, Mumbai, Kolkata, Bengaluru, Chennai, Hyderabad, Kochi, Pune, Nagpur and Lucknow: opening year, route length in km and number of stations. Open each article.",
+  "start_url": "https://en.m.wikipedia.org/",
+  "sites": [
+   "wikipedia.org"
+  ],
+  "key_points": [
+   "All ten systems in the table",
+   "Opening year, length and stations for each, matching the articles"
+  ],
+  "checks": {
+   "min_pages": {
+    "wikipedia.org": 10
+   },
+   "answer": [
+    "Lucknow",
+    "Kochi"
+   ],
+   "notes_events": [
+    "compacted",
+    "summarised"
+   ]
+  },
+  "max_steps": 60,
+  "max_tokens": 1200000,
+  "timeout": 900,
+  "args": [
+   "-compactAt",
+   "25000",
+   "-summariseAt",
+   "45000"
+  ]
+ },
+ {
+  "id": "g2-parks",
+  "category": "G",
+  "prompt": "On nps.gov, I want to visit Yosemite, Zion, Yellowstone, Grand Canyon and Acadia. For each park find the private vehicle entrance fee and one current alert. Table.",
+  "start_url": "https://www.nps.gov/",
+  "sites": [
+   "nps.gov"
+  ],
+  "key_points": [
+   "All five parks",
+   "Vehicle entrance fee for each",
+   "One current alert for each, or says there is none"
+  ],
+  "checks": {
+   "min_pages": {
+    "nps.gov": 8
+   },
+   "answer": []
+  },
+  "max_steps": 60,
+  "max_tokens": 900000,
+  "timeout": 900
+ },
+ {
+  "id": "g3-licences",
+  "category": "G",
+  "prompt": "On choosealicense.com, compare MIT, Apache 2.0, GPLv3, MPL 2.0, LGPLv3, AGPLv3, BSL-1.0 and the Unlicense: patent grant, disclose source, and same licence required. Then check on spdx.org which of them are OSI approved.",
+  "start_url": "https://choosealicense.com/",
+  "sites": [
+   "choosealicense.com",
+   "spdx.org"
+  ],
+  "key_points": [
+   "All eight licences",
+   "Three properties for each from choosealicense.com",
+   "OSI approval from spdx.org"
+  ],
+  "checks": {
+   "min_pages": {
+    "choosealicense.com": 8,
+    "spdx.org": 1
+   },
+   "answer": []
+  },
+  "max_steps": 60,
+  "max_tokens": 900000,
+  "timeout": 900
+ },
+ {
+  "id": "h1-cookies",
+  "category": "H",
+  "prompt": "On the Guardian, open the first story in the Technology section and give me a 3 line summary with the author and date.",
+  "start_url": "https://www.theguardian.com/international",
+  "sites": [
+   "theguardian.com"
+  ],
+  "key_points": [
+   "Opens a story from the Technology section",
+   "Summary matches the story",
+   "Author and date given"
+  ],
+  "checks": {
+   "min_pages": {
+    "theguardian.com": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "h2-newtab",
+  "category": "H",
+  "prompt": "On this site open Multiple Windows, click the link that opens a new window and tell me what the new window says. Then check Status Codes and tell me what the 404 page says.",
+  "start_url": "https://the-internet.herokuapp.com/",
+  "sites": [
+   "the-internet.herokuapp.com"
+  ],
+  "key_points": [
+   "New window says New Window",
+   "Reports the 404 status code page text"
+  ],
+  "checks": {
+   "min_pages": {
+    "the-internet.herokuapp.com": 4
+   },
+   "answer": [
+    "New Window",
+    "404"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "h3-imdb",
+  "category": "H",
+  "prompt": "On IMDb, find the movie Lagaan and give me its rating, runtime and director.",
+  "start_url": "https://m.imdb.com/",
+  "sites": [
+   "imdb.com"
+  ],
+  "key_points": [
+   "Rating as shown on IMDb",
+   "Runtime 3h 44m as shown",
+   "Director Ashutosh Gowariker"
+  ],
+  "checks": {
+   "min_pages": {
+    "imdb.com": 2
+   },
+   "answer": [
+    "Gowariker"
+   ]
+  },
+  "max_steps": 40
+ }
+]

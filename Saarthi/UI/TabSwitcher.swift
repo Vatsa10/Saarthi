@@ -15,7 +15,7 @@ struct TabSwitcher: View {
                                 Text(Host.of(t.url) ?? "Blank").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
-                            if app.tabs.agentTabs.contains(t.id) { Text("Claude").font(.caption2.bold()).foregroundStyle(Color.agent) }
+                            if app.tabs.agentTabs.contains(t.id) { Text("Saarthi").font(.caption2.bold()).foregroundStyle(Color.agent) }
                             if t.id == app.tabs.selectedID { Image(systemName: "checkmark").accessibilityLabel("Current") }
                         }
                     }

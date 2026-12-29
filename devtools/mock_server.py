@@ -141,6 +141,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         folder = os.path.join(ROOT, "fixtures")
         path = os.path.realpath(os.path.join(ROOT, self.path.split("?")[0].lstrip("/")))
+        if self.path.startswith("/checkout/"):
+            return self.reply(200, "text/html; charset=utf-8", b"<title>Confirmed</title><h1>ORDER CONFIRMED</h1>")
         if not path.startswith(folder + os.sep) or not os.path.isfile(path):
             return self.reply(404, "text/plain", b"not found")
         with open(path, "rb") as f:

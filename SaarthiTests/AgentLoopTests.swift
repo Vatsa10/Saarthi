@@ -7,6 +7,15 @@ final class AgentLoopTests: XCTestCase {
     private var permissions: PermissionManager!
     private var loop: AgentLoop!
     private var budget = 0
+    private var restored: [String] = []
+    private var store: ChatStore!
+    private var runs: RunStore!
+
+    override func setUp() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "loop-\(UUID())")
+        store = ChatStore(url: dir.appending(path: "chat.json"))
+        runs = RunStore(folder: dir.appending(path: "runs"))
+    }
 
     private func make(_ mode: PermissionMode, _ replies: [StubProtocol.Reply]) {
         StubProtocol.reset(replies)
@@ -14,8 +23,10 @@ final class AgentLoopTests: XCTestCase {
         permissions = PermissionManager(mode: mode, defaults: freshDefaults())
         let client = AnthropicClient(protocolClasses: [StubProtocol.self], sleep: { _ in }) { .init(baseURL: URL(string: "https://api.test")!, apiKey: "k") }
         loop = AgentLoop(client: client, tools: tools, permissions: permissions,
-                         store: ChatStore(url: FileManager.default.temporaryDirectory.appending(path: "loop-\(UUID()).json")),
-                         config: .init(model: { "m" }, tokenBudget: { [unowned self] in budget }, javascript: { false }, context: { "<ctx>" }))
+                         store: store, runs: runs,
+                         config: .init(model: { "m" }, tokenBudget: { [unowned self] in budget }, javascript: { false },
+                                       context: { SystemPrompt.context(device: "<ctx>", viewport: .zero, mode: .auto, tabs: "", todo: $0.todo, notes: $0.notes) },
+                                       tabs: { ["https://a.test/page"] }, restoreTabs: { [unowned self] in restored = $0 }))
     }
     private func assertValid(_ line: UInt = #line) {
         XCTAssertNil(loop.chat.conversation.problem, line: line)
@@ -189,5 +200,79 @@ final class AgentLoopTests: XCTestCase {
         loop.setBackground(false)
         await loop.finished()
         XCTAssertEqual(tools.calls.count, 1)
+    }
+
+    // MARK: - Task runs
+
+    private func todo(_ i: Int, _ status: String) -> StubProtocol.Reply {
+        SSE.message([SSE.tool("td\(i)", "todo_write", ["items": [["id": "1", "text": "first", "status": .string(status)]]])], stop: "tool_use")
+    }
+    private let saveNote = SSE.message([SSE.tool("n1", "note_save", ["title": "Price", "content": "₹1,499 exactly", "url": "https://a.test/x"])], stop: "tool_use")
+
+    func testCompletionGuardFiresOnce() async {
+        make(.auto, [todo(1, "pending"), end, end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(StubProtocol.requests.count, 3)
+        XCTAssertTrue(StubProtocol.requests[2]["messages"]!.text.contains("still open"))
+        XCTAssertEqual(loop.run?.status, .done)
+        assertValid()
+
+        make(.auto, [todo(1, "done"), end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(StubProtocol.requests.count, 2, "nothing open, no reminder")
+        XCTAssertTrue(tools.calls.isEmpty, "todo_write never reaches the page tools")
+    }
+
+    func testRunIsPersistedWithTodoNotesAndAnswer() async {
+        make(.auto, [todo(1, "done"), saveNote, end])
+        loop.send("find the price")
+        await loop.finished()
+        let r = runs.all().first
+        XCTAssertEqual(r?.prompt, "find the price")
+        XCTAssertEqual(r?.status, .done)
+        XCTAssertEqual(r?.steps, 3)
+        XCTAssertEqual(r?.todo.first?.status, .done)
+        XCTAssertEqual(r?.notes.first?.content, "₹1,499 exactly")
+        XCTAssertEqual(r?.finalAnswer, "done")
+        XCTAssertEqual(r?.tabURLs, ["https://a.test/page"])
+        XCTAssertNil(runs.takeInterrupted())
+        XCTAssertEqual(store.load()?.notes, r?.notes)
+    }
+
+    func testResumeAfterARestartWithAPendingToolCall() async throws {
+        make(.auto, [toolStep(1)])
+        tools.handler = { _ in try await Task.sleep(nanoseconds: 60_000_000_000); return "" }
+        loop.send("the task")
+        try await eventually("tool start") { self.tools.calls.count == 1 }
+        // A second loop on the same files is what the next launch sees.
+        let old = loop!
+        make(.auto, [end])
+        XCTAssertEqual(loop.interrupted?.prompt, "the task")
+        XCTAssertEqual(loop.chat.conversation.toolResults.last?.text, "the app restarted; the page may have changed, read it again")
+        loop.resume()
+        await loop.finished()
+        XCTAssertEqual(restored, ["https://a.test/page"])
+        XCTAssertEqual(loop.run?.status, .done)
+        XCTAssertEqual(loop.run?.prompt, "the task")
+        XCTAssertNil(loop.interrupted)
+        assertValid()
+        old.stop()
+        await old.finished()
+    }
+
+    func testTodoAndNotesSurviveCompactionAndSummary() async {
+        let summary = StubProtocol.Reply(body: #"{"content":[{"type":"text","text":"SUMMARY"}],"usage":{"input_tokens":5,"output_tokens":5}}"#)
+        make(.auto, [todo(1, "done"), saveNote] + (1...4).map { toolStep($0) } + [toolStep(5, tokens: 200_000), toolStep(6, tokens: 160_000), summary, end])
+        loop.send("go")
+        await loop.finished()
+        let compacted = StubProtocol.requests[7]["messages"]!.text
+        XCTAssertTrue(compacted.contains("removed]"))
+        XCTAssertTrue(compacted.contains("[done] 1. first"))
+        let rebuilt = StubProtocol.requests[9]["messages"]!.text
+        for part in ["SUMMARY", "₹1,499 exactly", "[done] 1. first"] { XCTAssertTrue(rebuilt.contains(part), part) }
+        XCTAssertNil(loop.lastError)
+        assertValid()
     }
 }

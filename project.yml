@@ -41,7 +41,29 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yourname.SaarthiTests
         GENERATE_INFOPLIST_FILE: YES
+  SaarthiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - SaarthiUITests
+      - path: fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: Saarthi
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.SaarthiUITests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
+  SaarthiUI:
+    build:
+      targets:
+        Saarthi: all
+        SaarthiUITests: [test]
+    test:
+      config: Debug
+      targets: [SaarthiUITests]
   Saarthi:
     build:
       targets:

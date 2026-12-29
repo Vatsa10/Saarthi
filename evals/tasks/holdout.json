@@ -1,0 +1,179 @@
+[
+ {
+  "id": "ha1-britannica",
+  "category": "H",
+  "prompt": "On Britannica, who designed the Gateway of India and in what year was it completed?",
+  "start_url": "https://www.britannica.com/",
+  "sites": [
+   "britannica.com"
+  ],
+  "key_points": [
+   "Architect George Wittet",
+   "Completed in 1924"
+  ],
+  "checks": {
+   "min_pages": {
+    "britannica.com": 2
+   },
+   "answer": [
+    "Wittet",
+    "1924"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "hb1-decathlon",
+  "category": "H",
+  "prompt": "On Decathlon India, find a 2 person camping tent under ₹5,000. Give me the name, price and rating.",
+  "start_url": "https://www.decathlon.in/",
+  "sites": [
+   "decathlon.in"
+  ],
+  "key_points": [
+   "A 2 person tent under ₹5,000",
+   "Name, price and rating as shown"
+  ],
+  "checks": {
+   "min_pages": {
+    "decathlon.in": 2
+   },
+   "answer": [
+    "₹|Rs"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "hb2-goodreads",
+  "category": "H",
+  "prompt": "On Goodreads, find \"The God of Small Things\" and tell me its average rating, number of ratings and page count.",
+  "start_url": "https://www.goodreads.com/",
+  "sites": [
+   "goodreads.com"
+  ],
+  "key_points": [
+   "Average rating, ratings count and page count as shown"
+  ],
+  "checks": {
+   "min_pages": {
+    "goodreads.com": 2
+   },
+   "answer": [
+    "Roy|small things"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "hc1-weather",
+  "category": "H",
+  "prompt": "What is the weather in Boston right now according to timeanddate.com and weather.gov? Do they agree?",
+  "start_url": "https://www.timeanddate.com/",
+  "sites": [
+   "timeanddate.com",
+   "weather.gov"
+  ],
+  "key_points": [
+   "Current temperature from both sites",
+   "Says whether they agree"
+  ],
+  "checks": {
+   "min_pages": {
+    "timeanddate.com": 1,
+    "weather.gov": 1
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "hd1-expand",
+  "category": "H",
+  "prompt": "On this practice site open the Dropdown List page, choose Option 1 in the simple dropdown, set elements per page to 50 and pick India as the country. Tell me what is selected.",
+  "start_url": "https://practice.expandtesting.com/",
+  "sites": [
+   "practice.expandtesting.com"
+  ],
+  "key_points": [
+   "Option 1, 50 and India all selected and reported"
+  ],
+  "checks": {
+   "min_pages": {
+    "practice.expandtesting.com": 2
+   },
+   "answer": [
+    "India",
+    "50"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "he1-devto",
+  "category": "H",
+  "prompt": "On dev.to, list the 10 latest posts tagged swift with author and date.",
+  "start_url": "https://dev.to/",
+  "sites": [
+   "dev.to"
+  ],
+  "key_points": [
+   "10 posts from the swift tag, latest first",
+   "Author and date for each"
+  ],
+  "checks": {
+   "min_pages": {
+    "dev.to": 2
+   },
+   "answer": []
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "hf1-crates",
+  "category": "H",
+  "prompt": "On crates.io, get the latest version, total downloads and licence for serde, tokio and rand. Table.",
+  "start_url": "https://crates.io/",
+  "sites": [
+   "crates.io"
+  ],
+  "key_points": [
+   "All three crates with version, downloads and licence"
+  ],
+  "checks": {
+   "min_pages": {
+    "crates.io": 3
+   },
+   "answer": [
+    "serde",
+    "tokio"
+   ]
+  },
+  "max_steps": 40
+ },
+ {
+  "id": "hg1-pep",
+  "category": "H",
+  "prompt": "From the Python PEP index, open PEPs 8, 20, 257, 440, 484, 498, 572, 634, 668 and 703 and give me a table with title, status and the year each was created.",
+  "start_url": "https://peps.python.org/",
+  "sites": [
+   "peps.python.org"
+  ],
+  "key_points": [
+   "All ten PEPs",
+   "Title, status and created year for each"
+  ],
+  "checks": {
+   "min_pages": {
+    "peps.python.org": 10
+   },
+   "answer": [
+    "703",
+    "572"
+   ]
+  },
+  "max_steps": 60,
+  "max_tokens": 900000,
+  "timeout": 900
+ }
+]

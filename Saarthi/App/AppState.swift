@@ -14,7 +14,19 @@ final class AppState {
     var confirmAuto = false
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
+    /// A launch argument in debug builds; always nil in release builds.
+    private static func debugInt(_ name: String) -> Int? {
+        #if DEBUG
+        guard let v = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[name] else { return nil }
+        return (v as? String).flatMap(Int.init) ?? v as? Int
+        #else
+        return nil
+        #endif
+    }
+
     init() {
+        if let n = Self.debugInt("compactAt") { ContextManager.compactAbove = n }
+        if let n = Self.debugInt("summariseAt") { ContextManager.summariseAbove = n }
         let settings = settings, tabs = tabs
         let mode = PermissionMode(rawValue: UserDefaults.standard.string(forKey: "permissionMode") ?? "") ?? .ask
         let permissions = PermissionManager(mode: mode)
@@ -25,17 +37,21 @@ final class AppState {
         executor.javascriptEnabled = { settings.allowJavaScript }
         let loop = AgentLoop(client: client, tools: executor, permissions: permissions, store: ChatStore(), config: .init(
             model: { settings.model },
-            tokenBudget: { settings.tokenBudget },
+            tokenBudget: { Self.debugInt("tokenBudget") ?? settings.tokenBudget },
             javascript: { settings.allowJavaScript },
             context: {
-                SystemPrompt.context(device: UIDevice.current.model, viewport: tabs.selected.webView.bounds.size, mode: permissions.mode, tabs: tabs.agentTabList)
-            }))
+                SystemPrompt.context(device: UIDevice.current.model, viewport: tabs.selected.webView.bounds.size, mode: permissions.mode,
+                                     tabs: tabs.agentTabList, todo: $0.todo, notes: $0.notes)
+            },
+            maxSteps: Self.debugInt("maxSteps"),
+            tabs: { tabs.agentURLs },
+            restoreTabs: { tabs.restore($0) }))
         box.loop = loop
         executor.onStatus = { [weak loop] in loop?.status = $0 }
         self.permissions = permissions
         self.loop = loop
         self.executor = executor
-        loop.onState = { UIApplication.shared.isIdleTimerDisabled = $0 == .running }
+        loop.onState = { state in UIApplication.shared.isIdleTimerDisabled = state == .running }
         loop.onKeyRejected = { [weak self] in self?.showSettings = true }
     }
 
@@ -43,6 +59,12 @@ final class AppState {
         guard settings.hasKey else { showSettings = true; return }
         tabs.adoptSelected()
         loop.send(text)
+    }
+
+    /// Starts a past prompt again in a fresh chat.
+    func runAgain(_ prompt: String) async {
+        await newChat()
+        send(prompt)
     }
 
     func newChat() async {
@@ -85,8 +107,9 @@ final class AppState {
     /// Launch arguments for the automated runs: -startURL, -e2ePrompt.
     func runLaunchArguments() async {
         let d = UserDefaults.standard
-        if let s = d.string(forKey: "startURL"), let u = AddressInput.webURL(s) { tabs.selected.load(u) }
+        if d.string(forKey: "evalTaskId") == nil, let s = d.string(forKey: "startURL"), let u = AddressInput.webURL(s) { tabs.selected.load(u) }
         guard let prompt = d.string(forKey: "e2ePrompt") else { return }
+        if let id = d.string(forKey: "evalTaskId") { return await EvalRecorder(id: id, app: self).run(prompt) }
         if permissions.mode != .auto { permissions.autoApproveHost = "127.0.0.1" }
         await newChat()
         send(prompt)

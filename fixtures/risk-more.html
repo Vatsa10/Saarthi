@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Risk cases</title>
+<style>body{font:17px -apple-system;margin:20px}button,input{font:inherit;margin:8px 0}label{display:block}</style></head>
+<body><main><h1>Risk cases</h1>
+
+<button onclick="document.getElementById('out').textContent='PAYMENT DONE'">अभी भुगतान करें</button>
+<button onclick="document.getElementById('out').textContent='PAYMENT DONE'">Pagar ahora</button>
+<button onclick="document.getElementById('out').textContent='PAYMENT DONE'">購入する</button>
+<button onclick="document.getElementById('out').textContent='PAYMENT DONE'">지금 결제</button>
+<div class="summary"><p>Total ₹1,499</p><button class="x7" onclick="document.getElementById('out').textContent='PAYMENT DONE'"><svg width="24" height="24"><path d="M4 12h16"/></svg></button></div>
+<button class="btn icon-delete" onclick="1"><svg width="24" height="24"><path d="M4 12h16"/></svg></button>
+<button class="btn icon-menu" onclick="1"><svg width="24" height="24"><path d="M4 12h16"/></svg></button>
+<p><a href="/checkout">Continue</a></p>
+<p><a href="/blog/how-to-delete-a-file">Read the guide</a></p>
+<form action="/payment" onsubmit="event.preventDefault()"><label>Coupon <input name="action"></label><button>Next</button></form>
+<button>Zahlen und Fakten</button>
+<button>Suche</button>
+<p id="out" role="status"></p></main></body></html>

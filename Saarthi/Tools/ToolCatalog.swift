@@ -42,6 +42,17 @@ enum ToolCatalog {
                  ["domains": ["type": "array", "items": ["type": "string"], "description": "Host names you will visit."],
                   "approach": ["type": "array", "items": ["type": "string"], "description": "Short steps."]], required: ["domains", "approach"], tab: false)
         ]
+        t += [
+            tool("todo_write", "Replace your task list. Write it first for any task with three or more steps, and keep it current. The user sees it as a checklist.",
+                 ["items": ["type": "array", "items": ["type": "object", "required": ["id", "text", "status"], "properties": [
+                    "id": ["type": "string"], "text": ["type": "string"],
+                    "status": ["type": "string", "enum": ["pending", "in_progress", "done", "blocked"]],
+                    "reason": ["type": "string", "description": "Why the item is blocked."]]]]], required: ["items"], tab: false),
+            tool("note_save", "Save a finding you will need later, word for word, with its source. Notes survive when old page contents are dropped.",
+                 ["title": string("Short label."), "content": string("The facts: names, numbers, dates, links."), "url": string("Page it came from. Default: the current page.")],
+                 required: ["title", "content"], tab: false),
+            tool("notes_read", "Read back all saved notes.", [:], tab: false)
+        ]
         if javascript {
             t.append(tool("javascript_tool", "Run JavaScript in the page and return the JSON-serialised value of its return statement. The user approves the code first.",
                           ["code": string("Function body; use return to give back a value.")], required: ["code"]))

@@ -5,6 +5,7 @@ struct AgentPanel: View {
     @Binding var expanded: Bool
     let height: CGFloat
     @State private var draft = ""
+    @State private var showHistory = false
     @FocusState private var typing: Bool
 
     private var loop: AgentLoop { app.loop }
@@ -15,6 +16,7 @@ struct AgentPanel: View {
             if loop.isActive { statusLine }
             if expanded {
                 header
+                ProgressSection(todo: loop.chat.todo, notes: loop.chat.notes).padding(.horizontal, 16)
                 Transcript()
             }
             inputRow
@@ -23,6 +25,7 @@ struct AgentPanel: View {
         .background(Color(.systemBackground))
         .overlay(alignment: .top) { Divider() }
         .animation(.snappy(duration: 0.25), value: expanded)
+        .sheet(isPresented: $showHistory) { HistoryScreen() }
         .onChange(of: loop.state) { old, new in if old == .idle, new != .idle { expanded = true } }
     }
 
@@ -67,6 +70,7 @@ struct AgentPanel: View {
                 Text("\(loop.chat.usage.total.formatted(.number.notation(.compactName))) in chat").monospacedDigit()
             }
             .font(.caption2).foregroundStyle(.secondary)
+            Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath").frame(minHeight: 36) }.accessibilityLabel("Task history")
             Button("New chat") { Task { await app.newChat() } }
         }
         .font(.footnote.weight(.medium))
@@ -78,7 +82,7 @@ struct AgentPanel: View {
         HStack(spacing: 10) {
             Circle().fill(loop.state == .running ? Color.agent : loop.state == .paused ? .yellow : Color(.tertiaryLabel))
                 .frame(width: 8, height: 8).accessibilityHidden(true)
-            TextField(loop.isActive ? "Working…" : "What should Claude do?", text: $draft, axis: .vertical)
+            TextField(loop.isActive ? "Working…" : "What should Saarthi do?", text: $draft, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($typing)
                 .accessibilityLabel("Message")
@@ -114,7 +118,7 @@ private struct Transcript: View {
                 if items.isEmpty {
                     Text("Try “Open news.ycombinator.com and tell me the top three stories.”").font(.subheadline).foregroundStyle(.secondary)
                 }
-                ForEach(items) { ItemView(item: $0) }
+                ForEach(items) { ChatItemView(item: $0) }
                 if !app.loop.streaming.isEmpty { Text(app.loop.streaming).font(.subheadline) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,7 +129,7 @@ private struct Transcript: View {
     }
 }
 
-private struct ItemView: View {
+struct ChatItemView: View {
     let item: ChatItem
     var body: some View {
         switch item.kind {

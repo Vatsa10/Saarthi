@@ -96,9 +96,10 @@ final class ToolExecutor: ToolRunning {
             if let s = i["url"]?.string, !s.isEmpty, s != "about:blank" { url = try webURL(s) }
             onStatus("Opening a tab")
             try await site(Host.of(url), "open \(Host.of(url) ?? "a tab")")
-            let t = tabs.newTab(url)
+            let t = tabs.newTab()
             tabs.adopt(t)
-            if url != nil { try await settle(t) }
+            defer { endActing() }
+            if let url { beginActing(approved: false); t.load(url); try await settle(t) }
             return [.text(([ "tabId: \(t.id)", page(t)] + t.takeNotes()).joined(separator: "\n"))]
         case "update_plan":
             let domains = (i["domains"]?.array ?? []).compactMap(\.string), steps = (i["approach"]?.array ?? []).compactMap(\.string)
@@ -205,7 +206,9 @@ final class ToolExecutor: ToolRunning {
     private func guarded(_ t: BrowserTab, _ token: String?, _ action: (Any) async throws -> JSONValue) async throws -> JSONValue {
         var v = try await action(token ?? NSNull())
         if v["needsApproval"]?.bool == true {
-            v = try await action(try await approval(v, t) ?? NSNull())
+            let token = try await approval(v, t)
+            tabs.actionApproved = true
+            v = try await action(token ?? NSNull())
             if v["needsApproval"]?.bool == true { throw ToolError(message: "the target changed while waiting for approval; read the page again") }
         }
         return try checked(v)
@@ -217,9 +220,14 @@ final class ToolExecutor: ToolRunning {
 
     private func settle(_ t: BrowserTab) async throws {
         let bridge = PageBridge(webView: t.webView)
-        let end = Date().addingTimeInterval(8)
+        var end = Date().addingTimeInterval(8)
         try await pause(0.1)
         while Date() < end {
+            if let held = tabs.takeHeld() {
+                try await decide(held)
+                end = Date().addingTimeInterval(8)
+                try await pause(0.2)
+            }
             if !t.webView.isLoading {
                 if t.webView.url == nil || t.loadError != nil { return }
                 if let ms = (try? await bridge.call("quietMs"))?["ms"]?.double, ms >= 400 { return }
@@ -228,14 +236,34 @@ final class ToolExecutor: ToolRunning {
         }
     }
 
+    /// Asks about a navigation the page started after an unapproved action. Stopping counts as a denial.
+    private func decide(_ held: TabManager.Held) async throws {
+        onStatus("Waiting for your approval")
+        let ok = await permissions.approve(Risk(navigationTo: held.url, category: held.category), host: Host.of(held.url) ?? "this page")
+        held.decide(ok ? .allow : .cancel)
+        try Task.checkCancellation()
+        if ok { tabs.actionApproved = true }
+        else { held.tab.notes.append("the user denied opening \(held.url.absoluteString.prefix(200))") }
+    }
+
+    private func beginActing(approved: Bool) {
+        tabs.agentIsActing = true
+        tabs.actionApproved = approved
+    }
+    private func endActing() {
+        tabs.agentIsActing = false
+        tabs.actionApproved = false
+        tabs.takeHeld()?.decide(.cancel)
+    }
+
     /// Runs the action, waits for the page to settle and says what changed.
-    private func act(_ t: BrowserTab, _ bridge: PageBridge, _ action: () async throws -> Void) async throws -> String {
+    private func act(_ t: BrowserTab, _ bridge: PageBridge, approved: Bool = false, _ action: () async throws -> Void) async throws -> String {
         let before = try? await bridge.call("state")
         let urlBefore = t.webView.url
         _ = t.takeNotes()
         _ = tabs.takePopupNote()
-        tabs.agentIsActing = true
-        defer { tabs.agentIsActing = false }
+        beginActing(approved: approved)
+        defer { endActing() }
         do { try await action() }
         catch let e as PageBridge.Failure {
             // The page navigated away under the call: that is a result, not an error.
@@ -274,7 +302,7 @@ final class ToolExecutor: ToolRunning {
 
     private func navigate(_ t: BrowserTab, _ to: String) async throws -> [Block] {
         _ = t.takeNotes()
-        defer { tabs.agentIsActing = false }
+        defer { endActing() }
         if to == "back" || to == "forward" {
             guard let item = to == "back" ? t.webView.backForwardList.backItem : t.webView.backForwardList.forwardItem else {
                 throw ToolError(message: "there is no page to go \(to) to")
@@ -282,14 +310,14 @@ final class ToolExecutor: ToolRunning {
             onStatus("Going \(to)")
             let host = Host.of(item.url)
             try await site(host, "open \(host ?? "")")
-            tabs.agentIsActing = true
+            beginActing(approved: false)
             t.webView.go(to: item)
         } else {
             let url = try webURL(to)
             let host = Host.of(url)
             onStatus("Opening \(host ?? "")")
             try await site(host, "open \(host ?? "")")
-            tabs.agentIsActing = true
+            beginActing(approved: false)
             t.load(url)
         }
         try await settle(t)
@@ -330,7 +358,7 @@ final class ToolExecutor: ToolRunning {
             let token = try await approval(risk, t)
             try await flash(bridge, target)
             var r: JSONValue = .null
-            let receipt = try await act(t, bridge) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
+            let receipt = try await act(t, bridge, approved: token != nil) { r = try await self.guarded(t, token) { try await bridge.call("click", [target, action, $0]) } }
             return [.text("clicked \(r["role"]?.string ?? "element") \"\(r["name"]?.string ?? risk["name"]?.string ?? "")\"; \(receipt)")]
         case "type":
             guard let text = i["text"]?.string, !text.isEmpty else { throw ToolError(message: "type needs text") }
@@ -346,7 +374,7 @@ final class ToolExecutor: ToolRunning {
             onStatus("Pressing \(key)")
             try await mutating(t, "type")
             let token = key == "Enter" ? try await approval(try await bridge.call("riskOfEnter"), t) : nil
-            let receipt = try await act(t, bridge) { _ = try await self.guarded(t, token) { try await bridge.call("pressKey", [key, $0]) } }
+            let receipt = try await act(t, bridge, approved: token != nil) { _ = try await self.guarded(t, token) { try await bridge.call("pressKey", [key, $0]) } }
             return [.text("pressed \(key); \(receipt)")]
         case "scroll":
             onStatus("Scrolling")

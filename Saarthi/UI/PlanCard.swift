@@ -7,7 +7,7 @@ struct PlanCard: View {
     @State private var note = ""
 
     var body: some View {
-        Text("Claude’s plan").font(.headline).accessibilityAddTraits(.isHeader)
+        Text("Saarthi’s plan").font(.headline).accessibilityAddTraits(.isHeader)
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { Text("\($0.offset + 1). \($0.element)") }

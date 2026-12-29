@@ -30,6 +30,7 @@ struct BrowserScreen: View {
                         Rectangle().strokeBorder(Color.agent, lineWidth: 3).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
+                if let r = app.loop.interrupted, !app.loop.isActive { ResumeBanner(run: r) }
                 if let card = app.permissions.card {
                     PermissionCard(card: card).id(card.id)
                         .frame(maxHeight: geo.size.height * 0.5)
@@ -58,6 +59,26 @@ struct BrowserScreen: View {
     }
 }
 
+/// Offered at launch when the last run was cut off.
+private struct ResumeBanner: View {
+    @Environment(AppState.self) private var app
+    let run: TaskRun
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Unfinished task").font(.subheadline.bold())
+                Text(run.prompt).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button("Discard") { app.loop.discardInterrupted() }.buttonStyle(.bordered)
+            Button("Resume") { app.loop.resume() }.buttonStyle(.borderedProminent)
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(Color(.secondarySystemBackground))
+    }
+}
+
 /// Shown while a tab is blank.
 private struct StartView: View {
     @Environment(AppState.self) private var app
@@ -65,7 +86,7 @@ private struct StartView: View {
         VStack(spacing: 16) {
             if app.settings.hasKey {
                 Text("Where to?").font(.title2.bold())
-                Text("Enter an address above, or tell Claude what you need below.")
+                Text("Enter an address above, or tell Saarthi what you need below.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
                 Text("Add your API key").font(.title2.bold())

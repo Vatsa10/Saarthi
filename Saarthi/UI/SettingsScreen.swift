@@ -41,11 +41,11 @@ struct SettingsScreen: View {
                         ForEach(PermissionMode.allCases) { Text($0.title).tag($0) }
                     }
                     Toggle("Allow JavaScript tool", isOn: $settings.allowJavaScript)
-                    LabeledContent("Token budget per task") {
+                    LabeledContent("Token budget") {
                         TextField("0", value: $settings.tokenBudget, format: .number).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     }
                 } header: { Text("Agent") } footer: {
-                    Text("A budget of 0 is unlimited. It counts all tokens of a task, cached ones included.")
+                    Text("The token budget is per task and counts cached tokens. 0 means no limit.")
                 }
 
                 Section("Sites always allowed") {

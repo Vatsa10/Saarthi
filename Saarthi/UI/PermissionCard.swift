@@ -9,7 +9,7 @@ struct PermissionCard: View {
         VStack(alignment: .leading, spacing: 12) {
             switch card.kind {
             case .site(let host, let action):
-                title("Claude wants to \(action)")
+                title("Saarthi wants to \(action)")
                 Text("Allow once covers \(host) until your next message.").detail()
                 buttons { deny; always; primary("Allow once", .once) }
             case .script(let host, let code):
@@ -18,8 +18,8 @@ struct PermissionCard: View {
                     .frame(maxHeight: 140)
                 buttons { deny; always; primary("Allow once", .once) }
             case .risk(let risk, let host):
-                title("Click “\(risk.name)” on \(host)?")
-                Text(risk.explanation + " Claude asks every time.").detail()
+                title(risk.token.isEmpty ? "Open \(risk.name)?" : "Click “\(risk.name)” on \(host)?")
+                Text(risk.explanation + " Saarthi asks every time.").detail()
                 buttons { deny; primary("Approve", .approve) }
             case .plan(let domains, let steps):
                 PlanCard(domains: domains, steps: steps)

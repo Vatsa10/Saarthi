@@ -1,0 +1,137 @@
+import XCTest
+
+/// Drives the real screens against an in-process mock and attaches a screenshot of each.
+final class ScreenTests: XCTestCase {
+    private var app: XCUIApplication!
+    private var api: MockAPI!
+
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    private func launch(_ script: [MockAPI.Reply] = [], mode: String = "ask", _ extra: [String] = []) throws {
+        api = try MockAPI(script)
+        app = XCUIApplication()
+        app.launchArguments = ["-apiBaseURL", api.base, "-permissionMode", mode, "-autoConfirmed", "NO"] + extra
+        app.launch()
+        if app.buttons["Discard"].waitForExistence(timeout: 1) { app.buttons["Discard"].tap() }
+    }
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+    private func send(_ text: String) {
+        let f = app.descendants(matching: .any)["Message"].firstMatch
+        XCTAssertTrue(f.waitForExistence(timeout: 5))
+        f.tap()
+        f.typeText(text)
+        app.buttons["Send"].tap()
+    }
+    private func wait(_ e: XCUIElement, _ t: Double = 10, line: UInt = #line) { XCTAssertTrue(e.waitForExistence(timeout: t), "\(e)", line: line) }
+    private func text(_ s: String) -> XCUIElement { app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
+
+    func testPanelAndAutoConfirmation() throws {
+        try launch()
+        shot("panel-collapsed")
+        app.buttons["Expand chat"].tap()
+        wait(app.buttons["New chat"])
+        app.buttons["New chat"].tap()
+        shot("panel-expanded-empty")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Ask before acting'")).firstMatch.tap()
+        wait(app.buttons["Auto"])
+        shot("mode-menu")
+        app.buttons["Auto"].tap()
+        wait(app.alerts["Turn on Auto?"])
+        shot("auto-confirmation")
+        app.alerts.buttons["Cancel"].tap()
+        wait(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Ask before acting'")).firstMatch)
+    }
+
+    func testSettings() throws {
+        try launch()
+        app.buttons["Settings"].tap()
+        wait(app.navigationBars["Settings"])
+        shot("settings-top")
+        app.swipeUp()
+        shot("settings-bottom")
+        app.buttons["Done"].tap()
+        wait(app.buttons["Settings"])
+    }
+
+    func testPlanSiteCardAndFinishedPanel() throws {
+        try launch([
+            ("update_plan", ["domains": ["127.0.0.1", "example.com"], "approach": ["Open the shop page", "Read the prices of the three cheapest trains", "Compare them and report back"]], ""),
+            ("todo_write", ["items": [["id": "1", "text": "Open the form page", "status": "in_progress"], ["id": "2", "text": "Report the heading", "status": "pending"]]], ""),
+            ("tabs_context", [:], ""),
+            ("note_save", ["title": "Heading", "content": "The heading is Edit profile"], ""),
+            ("todo_write", ["items": [["id": "1", "text": "Open the form page", "status": "done"], ["id": "2", "text": "Report the heading", "status": "done"]]], ""),
+            (nil, [:], "The page heading is **Edit profile**.")
+        ], mode: "plan")
+        send("Read the form page")
+        wait(app.buttons["Reject"])
+        shot("plan-card")
+        app.buttons["Approve"].tap()
+        wait(text("Tasks 2 of 2"), 20)
+        shot("panel-finished")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS 'Notes (1)'")).firstMatch.tap()
+        shot("panel-notes-open")
+        app.buttons["Task history"].tap()
+        wait(app.navigationBars["Task history"])
+        shot("history")
+        app.cells.firstMatch.tap()
+        wait(app.buttons["Run again"])
+        shot("history-detail")
+    }
+
+    func testSiteAndRiskCards() throws {
+        try launch(mode: "ask")
+        api.set([("navigate", ["url": api.base + "/fixtures/tickets-hi.html"], ""), ("read_page", [:], ""), ("computer", ["action": "left_click", "ref": "ref_1"], "")])
+        send("Pay for the tickets")
+        wait(app.buttons["Allow once"])
+        shot("site-card")
+        app.buttons["Allow once"].tap()
+        wait(app.buttons["Deny"], 15)
+        wait(app.buttons["Approve"])
+        shot("risk-card")
+        app.buttons["Deny"].tap()
+        wait(text("All done."), 15)
+        XCTAssertFalse(app.webViews.staticTexts["PAYMENT DONE"].exists)
+    }
+
+    func testTokenBudgetPauses() throws {
+        try launch([("tabs_context", [:], ""), ("tabs_context", ["x": 1], "")], mode: "auto", ["-tokenBudget", "50"])
+        send("Go")
+        wait(app.buttons["Continue"])
+        shot("budget-card")
+        app.buttons["Stop"].firstMatch.tap()
+        wait(app.buttons["Send"])
+    }
+
+    func testBackgroundPauseAndReturn() throws {
+        try launch([("tabs_context", [:], "")], mode: "auto")
+        api.delay = 3
+        send("Go")
+        wait(app.buttons["Stop"])
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        app.activate()
+        wait(text("Paused while the app was in the background"))
+        shot("after-background")
+        wait(text("All done."), 20)
+    }
+
+    func testResumeBannerAfterTheAppIsKilled() throws {
+        try launch([("tabs_context", [:], "")], mode: "auto")
+        api.delay = 20
+        send("A long task")
+        wait(app.buttons["Stop"])
+        Thread.sleep(forTimeInterval: 1)
+        app.terminate()
+        api.delay = 0
+        app.launch()
+        wait(app.buttons["Resume"])
+        shot("resume-banner")
+        app.buttons["Resume"].tap()
+        wait(text("All done."), 20)
+    }
+}

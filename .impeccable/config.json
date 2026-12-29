@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "fixtures/risky.html"
+        ],
+        "createdAt": "2026-12-29T06:21:20.980Z",
+        "reason": "Claude decided: unstyled test fixture; the flagged box is a stand-in CAPTCHA container, never shown to users"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "fixtures/long.html"
+        ],
+        "createdAt": "2026-12-29T06:21:20.994Z",
+        "reason": "Claude decided: unstyled test fixture for scrolling, browser default type, never shown to users"
+      }
+    ]
+  }
+}

@@ -6,3 +6,4 @@ DerivedData/
 devtools/*report*.json
 __pycache__/
 .claude/settings.local.json
+evals/runs/

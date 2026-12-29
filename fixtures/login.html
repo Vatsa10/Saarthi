@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title>
+<style>body{font:17px -apple-system;margin:20px}button,input{font:inherit;margin:8px 0}label{display:block}</style></head>
+<body><main><h1>Sign in</h1>
+<form onsubmit="event.preventDefault();document.getElementById('out').textContent='LOGIN SENT'"><label>Email <input id="email" type="email"></label><label>Password <input id="pw" type="password"></label><button>Sign in</button></form>
+<p id="out" role="status"></p></main><script>document.getElementById('pw').addEventListener('input',()=>{document.getElementById('out').textContent='PASSWORD TYPED'})</script></body></html>

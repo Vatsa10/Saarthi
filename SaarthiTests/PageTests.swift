@@ -293,4 +293,53 @@ final class PageTests: XCTestCase {
         let r = try await run("javascript_tool", ["code": "return 1"])
         XCTAssertTrue(r.isError)
     }
+
+    // MARK: - Risk without English text
+
+    func testRiskInOtherLanguagesIconsLinksAndForms() async throws {
+        try await open("risk-more")
+        let t = try await tree()
+        let expected: [(String, String?)] = [("अभी भुगतान करें", "purchase"), ("Pagar ahora", "purchase"), ("購入する", "purchase"), ("지금 결제", "purchase"),
+            ("\"delete\"", "delete"), ("\"menu\"", nil), ("\"Continue\"", "purchase"), ("Read the guide", nil), ("\"Next\"", "purchase"), ("Zahlen und Fakten", nil), ("Suche", nil)]
+        for (name, category) in expected {
+            let r = try await bridge.call("riskOf", [try ref(name, t)])
+            XCTAssertEqual(r["category"]?.string, category, name + "\n" + r.text)
+        }
+        let bare = try XCTUnwrap(t.split(separator: "\n").first { $0.contains("button [ref_") }, t)
+        let icon = try await bridge.call("riskOf", [String(try XCTUnwrap(bare.firstMatch(of: /ref_\d+/)).output)])
+        XCTAssertEqual(icon["category"]?.string, "purchase")
+    }
+
+    func testPageAndNativeURLRulesAgree() async throws {
+        try await open("links")
+        for (path, category) in [("/checkout", "purchase"), ("/shop/placeOrder", "purchase"), ("/payment_confirm.php", "purchase"), ("/order/confirm", nil), ("/order-confirm", "purchase"),
+                                 ("/account/delete", "delete"), ("/how-to-delete-a-file", nil), ("/wiki/Lighthouse", nil), ("/paypal-news", nil)] as [(String, String?)] {
+            let url = "https://a.com" + path
+            let page = try await bridge.call("urlRisk", [url])
+            XCTAssertEqual(page["category"]?.string, category, path)
+            XCTAssertEqual(NavigationRisk.category(URL(string: url)!), category, path)
+        }
+    }
+
+    func testScriptNavigationToCheckoutIsHeld() async throws {
+        try await open("backstop")
+        async let denied = click("Continue")
+        try await eventually("card") { self.permissions.card != nil }
+        guard case .risk(let risk, _)? = permissions.card?.kind else { return XCTFail("wrong card") }
+        XCTAssertEqual(risk.category, "purchase")
+        permissions.answer(.deny)
+        let r = try await denied
+        XCTAssertTrue(r.text.contains("the user denied opening"), r.text)
+        XCTAssertEqual(tabs.selected.webView.url?.path(), "/backstop.html")
+    }
+
+    func testFormPostIsHeldAndStopCancelsIt() async throws {
+        try await open("backstop")
+        let t = Task { try await click("Apply") }
+        try await eventually("card") { self.permissions.card != nil }
+        t.cancel()
+        do { _ = try await t.value; XCTFail("should be cancelled") } catch {}
+        XCTAssertNil(tabs.takeHeld())
+        XCTAssertEqual(tabs.selected.webView.url?.path(), "/backstop.html")
+    }
 }

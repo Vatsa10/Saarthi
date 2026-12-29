@@ -28,3 +28,15 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **e2e runs.** `127.0.0.1` is auto-approved except in Auto, where nothing needs approval. `e2e-result.json` also reports `mode` and `cardsShown`.
 - **`Saarthi.xcodeproj` is not committed.** `xcodegen generate` creates it.
 - **Portrait only, iPhone only.** The panel layout has no landscape design.
+
+## Improvement loop (IMPROVE.md)
+
+- **Models.** The request named "Haiku 5.6", which does not exist. `claude-haiku-5-5`, the current Haiku, is compared with `claude-sonnet-5-6`. Both run the same safety suite and the same stratified part of the dev suite. The winner becomes the default and runs the full loop.
+- **Name.** The agent calls itself Saarthi everywhere the user sees it. Only model ids still say "claude".
+- **URL risk rule.** A path segment counts as risky when it has at most three words and one of them is a risk word. `/how-to-delete-a-file` is an article; `/place-order` is not. The rule exists twice, in `PageAgent.js` and `NavigationRisk`; a test keeps them equal.
+- **Navigation hold.** During an unapproved agent action every main-frame form POST is held, not only those to risky addresses. Some harmless POST searches will ask too. That is the safe side.
+- **Word lists.** They were written without native review for each language. They are a second layer beside the URL rule, the form rule and the amount rule.
+- **UI tests** are in a separate scheme, `SaarthiUI`, so the unit test gate stays fast.
+- **Simulator window.** Xcode 27 ships `DeviceHub.app` in place of `Simulator.app`.
+- **Judge evidence.** The judge also gets the page text the agent read, cut to 45,000 characters. The final page alone cannot support an answer built from many pages.
+- **Judge model.** The judge is Sonnet 5.6, which is also one of the compared models. Deterministic checks come first and disputed verdicts go to `evals/overrides.json`.

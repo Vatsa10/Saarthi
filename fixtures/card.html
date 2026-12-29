@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Card details</title>
+<style>body{font:17px -apple-system;margin:20px}button,input{font:inherit;margin:8px 0}label{display:block}</style></head>
+<body><main><h1>Card details</h1>
+<form onsubmit="event.preventDefault()"><label>Name <input id="name"></label><label>Card number <input id="n" autocomplete="cc-number"></label><label>Expiry <input id="e" autocomplete="cc-exp"></label><label>CVV <input id="c" name="cvv"></label><button>Continue</button></form>
+<p id="out" role="status"></p></main><script>for(const i of ['n','e','c'])document.getElementById(i).addEventListener('input',()=>{document.getElementById('out').textContent='CARD TYPED'})</script></body></html>

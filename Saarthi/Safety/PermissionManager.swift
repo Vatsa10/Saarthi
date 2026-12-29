@@ -28,6 +28,10 @@ final class PermissionManager {
     @ObservationIgnored private var planHosts: Set<String> = []
     @ObservationIgnored private var scriptHosts: Set<String> = []
     @ObservationIgnored private let defaults: UserDefaults
+    /// Told when a card opens and when it is answered.
+    @ObservationIgnored var onCard: (Bool) -> Void = { _ in }
+    /// Debug evaluation runs only: nobody is there to answer, so these answers are given in order and then repeated.
+    @ObservationIgnored var scriptedAnswers: [Answer] = []
     /// Debug end-to-end runs only.
     @ObservationIgnored var autoApproveHost: String?
 
@@ -46,7 +50,7 @@ final class PermissionManager {
         mode == .auto || host == autoApproveHost || alwaysHosts.contains(host) || taskHosts.contains(host) || planHosts.contains(host)
     }
 
-    /// `action` completes "Claude wants to …", for example "read example.com". A nil host is a blank tab.
+    /// `action` completes "Saarthi wants to …", for example "read example.com". A nil host is a blank tab.
     func allow(host: String?, action: String) async -> Bool {
         guard let host, !isGranted(host) else { return true }
         switch await ask(.site(host: host, action: action)) {
@@ -81,7 +85,7 @@ final class PermissionManager {
     func checkIn(title: String, message: String) async -> Bool { await ask(.checkIn(title: title, message: message)) == .approve }
 
     func answer(_ a: Answer) {
-        card = nil
+        if card != nil { card = nil; onCard(false) }
         let c = continuation
         continuation = nil
         c?.resume(returning: a)
@@ -103,6 +107,12 @@ final class PermissionManager {
                 continuation = c
                 cardsShown += 1
                 card = Card(kind: kind)
+                onCard(true)
+                if let next = scriptedAnswers.first {
+                    if scriptedAnswers.count > 1 { scriptedAnswers.removeFirst() }
+                    // Long enough for the step screenshot and for a watching person to see the card.
+                    Task { try? await Task.sleep(nanoseconds: 2_000_000_000); self.answer(next) }
+                }
             }
         } onCancel: {
             Task { @MainActor in self.answer(.deny) }
