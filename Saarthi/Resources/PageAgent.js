@@ -485,11 +485,31 @@
     return false;
   }
   const submitOf = form => form && ([...form.elements].find(c => (c.type === 'submit' || c.type === 'image') && !c.disabled) || form.querySelector('input[type=image]'));
+  // A press reaches every control around the touched node: the price inside "Pay", the button inside a link to the checkout.
   function risk(el) {
-    const t = actionable(el);
+    for (let t = actionable(el); t; t = closest(parentOf(t), isInteractive)) {
+      const r = riskOne(t);
+      if (r) return r;
+    }
+    return null;
+  }
+  // "payNow" and "pay-now" as words. "post" and "reply" alone are how blogs number their entries.
+  function identifierOf(t) {
+    return [t.getAttribute('name'), t.id, t.getAttribute('data-testid'), t.getAttribute('data-action')].filter(Boolean)
+      .map(s => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_.:]+/g, ' ').trim()).filter(s => !/^(post|reply)( ?\d+)?$/i.test(s)).join(' | ');
+  }
+  const wordCount = s => s.split(/\s+/).filter(Boolean).length;
+  function riskOne(t) {
+    // Pressing a text field only focuses it.
+    if (roleOf(t) === 'textbox' || roleOf(t) === 'searchbox') return null;
     const name = nameOf(t) || textOf(t);
     // aria-label can say something other than what is drawn, so check every name the control has.
-    const said = [name, textOf(t), t.value && BUTTON_TYPES.has(t.type) ? t.value : '', t.title || '', hintOf(t)].join(' | ');
+    const isLink = roleOf(t) === 'link';
+    let said = [name, textOf(t), t.value && BUTTON_TYPES.has(t.type) ? t.value : '', t.title || '', hintOf(t)];
+    // A long link label is a headline, not a command. Its address is still checked below.
+    if (isLink) said = said.filter(s => wordCount(s) <= 6);
+    else if (roleOf(t) === 'button') said.push(identifierOf(t));
+    said = said.join(' | ');
     for (const [category, re] of RISK) if (re.test(said)) return { category, name: name || 'unlabelled button' };
     const link = closest(t, n => /^(a|area)$/i.test(n.tagName) && n.hasAttribute('href'));
     const byLink = link && urlRisk(link.getAttribute('href'));

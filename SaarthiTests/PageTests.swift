@@ -446,4 +446,17 @@ final class PageTests: XCTestCase {
         XCTAssertFalse(next.isError, next.text)
         XCTAssertFalse(next.text.contains("page after action"), "nothing new with a ref: " + next.text)
     }
+
+    func testRiskNamesAndNesting() async throws {
+        try await open("risk-names")
+        let t = try await tree()
+        for (name, category) in [("\"Continue\"", "purchase"), ("\"Go on\"", "delete"), ("\"Next\"", nil), ("How to send money", nil), ("link \"Send\"", "send"),
+                                 ("\"Proceed\"", "purchase"), ("\"Reply\"", nil), ("\"Pay now\"", "purchase")] as [(String, String?)] {
+            let r = try await bridge.call("riskOf", [try ref(name, t)])
+            XCTAssertEqual(r["category"]?.string, category, name + " " + r.text)
+        }
+        let box = try await bridge.call("rectOf", [try ref("\"Pay now\"", t)])
+        let r = try await bridge.call("riskOf", [["x": box["x"]!.double! + box["w"]!.double! / 2, "y": box["y"]!.double! + box["h"]!.double! / 2]])
+        XCTAssertEqual(r["category"]?.string, "purchase", "the price inside the button")
+    }
 }

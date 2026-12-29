@@ -47,3 +47,4 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Batches.** FINAL.md allows only fields and Enter after a `form_input`, and also asks for "fill several fields and press the button in one reply". A click by ref is therefore allowed after fields; a click by coordinates is not. Calls that only read run at any trust level, because they rely on nothing read before.
 - **A failed action ends its batch**, so a button is not pressed after a field was refused.
 - **Site cards inside a batch.** They ask about a site, not about something on a page, so they may still appear. Risk and script cards may not.
+- **Risk gate.** Switches and checkboxes are still checked, unlike in stardive: on the web "I agree" or "Subscribe" can act at once. Text fields and link labels of more than six words are not, but a link's address still is.
