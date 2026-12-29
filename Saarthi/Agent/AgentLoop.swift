@@ -27,6 +27,7 @@ final class AgentLoop {
     private(set) var taskTokens = 0
     private(set) var steps = 0
     private(set) var lastError: String?
+    private(set) var metrics = TaskMetrics()
     private(set) var run: TaskRun?
     /// A run the last launch left unfinished.
     private(set) var interrupted: TaskRun?
@@ -95,6 +96,7 @@ final class AgentLoop {
         taskTokens = run?.usage.total ?? 0
         steps = run?.steps ?? 0
         lastError = nil
+        metrics = TaskMetrics()
         state = background ? .paused : .running
         checkpoint()
         task = Task { await runLoop() }
@@ -265,6 +267,7 @@ final class AgentLoop {
                         let verdict = repeats.record(call, r)
                         if let hint = LoopGuard.reminder(verdict) { r.content.append(.text(hint)) }
                         done.append(r)
+                        metrics.record(call, r)
                         chat.items.append(ChatItem(kind: .tool, text: ToolLabel.text(call, r), failed: r.isError))
                         await onEvent(.tool(step: steps, call: call, result: r, seconds: Date().timeIntervalSince(began)))
                         if verdict == .stop {
@@ -339,6 +342,7 @@ final class AgentLoop {
             }
             try Task.checkCancellation()
             streaming = ""
+            metrics.modelCalls += 1
             addUsage(response.usage)
             await onEvent(.response(step: steps, response, seconds: Date().timeIntervalSince(asked)))
 

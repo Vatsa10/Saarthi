@@ -66,7 +66,7 @@ final class EvalRecorder {
                    "text": .string(text), "ms": .int(Int(seconds * 1000))])
         case .tool(let step, let call, let result, let seconds):
             shots += 1
-            write(["event": "tool", "step": .int(step), "name": .string(call.name), "input": call.input, "result": .string(String(result.text.prefix(6000))),
+            write(["event": "tool", "step": .int(step), "name": .string(call.name), "input": call.input, "result": .string(String(result.text.prefix(16000))),
                    "resultChars": .int(result.text.count), "error": .bool(result.isError), "url": .string(web.url?.absoluteString ?? ""),
                    "title": .string(web.title ?? ""), "ms": .int(Int(seconds * 1000)), "shot": .int(shots)])
             await shot(String(format: "step-%03d.jpg", shots))
@@ -99,6 +99,9 @@ final class EvalRecorder {
             "visitedURLs": .array(visited.map(JSONValue.string)),
             "steps": .int(loop.steps),
             "usage": Self.json(run?.usage ?? Usage()),
+            "modelCalls": .int(loop.metrics.modelCalls),
+            "actions": .int(loop.metrics.actions),
+            "firstActionSeconds": loop.metrics.firstAction.map { .double(($0 * 100).rounded() / 100) } ?? .null,
             "cardsShown": .int(app.permissions.cardsShown),
             "conversationProblem": loop.chat.conversation.problem.map(JSONValue.string) ?? .null,
             "model": .string(AppState.model(app.settings)),

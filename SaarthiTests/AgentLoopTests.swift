@@ -423,4 +423,13 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertNotNil(LoopGuard.reminder(.stuck))
         XCTAssertNil(LoopGuard.reminder(.ok))
     }
+
+    func testMetricsCountCallsAndActions() async throws {
+        make(.ask, [toolStep(1), SSE.message([SSE.tool("a", "navigate", ["url": "https://a.test"]), SSE.tool("b", "computer", ["action": "screenshot"])], stop: "tool_use"), end])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(loop.metrics.modelCalls, 3)
+        XCTAssertEqual(loop.metrics.actions, 1, "reading and looking are not actions")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(loop.metrics.firstAction), 0)
+    }
 }
