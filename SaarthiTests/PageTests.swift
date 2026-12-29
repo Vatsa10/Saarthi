@@ -459,4 +459,15 @@ final class PageTests: XCTestCase {
         let r = try await bridge.call("riskOf", [["x": box["x"]!.double! + box["w"]!.double! / 2, "y": box["y"]!.double! + box["h"]!.double! / 2]])
         XCTAssertEqual(r["category"]?.string, "purchase", "the price inside the button")
     }
+
+    func testCoordinateClickIsRefusedAfterThePageChangedThere() async throws {
+        try await open("form")
+        _ = try await run("computer", ["action": "screenshot"])
+        _ = try await tabs.selected.webView.evaluateJavaScript("document.body.innerHTML = '<button>Other</button>'; document.documentElement.style.background = 'black'; document.body.style.background = 'black'; 1")
+        let point: JSONValue = ["action": "left_click", "coordinate": [700, 700]]
+        let first = try await run("computer", point)
+        XCTAssertTrue(first.isError && first.text.contains("take a new one"), first.text)
+        let again = try await run("computer", point)
+        XCTAssertFalse(again.text.contains("take a new one"), "the same place is refused once: " + again.text)
+    }
 }

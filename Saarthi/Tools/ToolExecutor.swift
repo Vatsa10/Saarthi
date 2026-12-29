@@ -21,6 +21,10 @@ final class ToolExecutor: ToolRunning {
 
     private var lastReadHost: [Int: String?] = [:]
     private var scales: [Int: PageBridge.Scale] = [:]
+    /// The last screenshot the model saw of each tab.
+    private var shots: [Int: UIImage] = [:]
+    /// A place that keeps moving, such as a video, may refuse a click only once in a row.
+    private var excused = false
     /// What the tabs looked like after the previous result, to notice the user's own navigation.
     private struct Seen: Equatable { var urls: [Int: String]; var selected: Int }
     private var seen: Seen?
@@ -383,6 +387,17 @@ final class ToolExecutor: ToolRunning {
         return "\(d["role"]?.string ?? "field") \"\(d["name"]?.string ?? "")\" is now \"\(r["value"]?.string ?? "")\"; \(receipt)"
     }
 
+    /// Refuses a click by coordinates when that part of the page no longer looks as in the model's screenshot.
+    private func unchanged(_ t: BrowserTab, _ bridge: PageBridge, _ i: JSONValue) async throws {
+        guard let c = i["coordinate"]?.array, c.count == 2, let x = c[0].double, let y = c[1].double, let old = shots[t.id] else { return }
+        let new = try await bridge.snapshot().0
+        let height = PageBridge.shotWidth * old.size.height / max(old.size.width, 1)
+        let change = ScreenPatch.change(old, new, x: x / PageBridge.shotWidth, y: y / max(height, 1)) ?? 0
+        guard change > ScreenPatch.limit || old.size != new.size, !excused else { excused = false; return }
+        excused = true
+        throw ToolError(message: "not clicked: the page changed there since your screenshot; take a new one")
+    }
+
     private func target(_ t: BrowserTab, _ i: JSONValue) throws -> Any? {
         if let r = i["ref"]?.string { return r }
         guard let c = i["coordinate"]?.array else { return nil }
@@ -398,6 +413,7 @@ final class ToolExecutor: ToolRunning {
             guard let target = try target(t, i) else { throw ToolError(message: "\(action) needs ref or coordinate") }
             onStatus("Clicking")
             try await mutating(t, "click")
+            if i["ref"]?.string == nil { try await unchanged(t, bridge, i) }
             let risk = try checked(await bridge.call("riskOf", [target]))
             onStatus("Clicking \(risk["name"]?.string ?? "")")
             let token = try await approval(risk, t)
@@ -457,6 +473,7 @@ final class ToolExecutor: ToolRunning {
                 crop = CGRect(x: min(max(x - w / 2, 0), w), y: min(max(y - h / 2, 0), max(full - h, 0)), width: w, height: h)
             } else {
                 scales[t.id] = scale
+                shots[t.id] = image
                 markRead(t)
             }
             guard let data = PageBridge.jpeg(image, crop: crop) else { throw ToolError(message: "the screenshot failed") }
