@@ -1,0 +1,8 @@
+secrets.env
+.DS_Store
+build/
+DerivedData/
+*.xcodeproj/
+devtools/*report*.json
+__pycache__/
+.claude/settings.local.json

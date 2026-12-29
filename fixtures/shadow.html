@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadow</title></head>
+<body><main><h1>Shadow DOM</h1><x-widget></x-widget><p id="out"></p></main>
+<script>
+customElements.define('x-widget', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<div><button>Shadow button</button></div>';
+    root.querySelector('button').addEventListener('click', () => { document.getElementById('out').textContent = 'Shadow clicked'; });
+  }
+});
+</script></body></html>

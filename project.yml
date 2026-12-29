@@ -1,0 +1,54 @@
+name: Saarthi
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+targets:
+  Saarthi:
+    type: application
+    platform: iOS
+    sources: [Saarthi]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.Saarthi
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Saarthi/App/Info.plist
+      properties:
+        CFBundleDisplayName: Saarthi
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+          NSAllowsLocalNetworking: true
+  SaarthiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - SaarthiTests
+      - path: fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: Saarthi
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.SaarthiTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Saarthi:
+    build:
+      targets:
+        Saarthi: all
+        SaarthiTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [SaarthiTests]
