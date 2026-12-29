@@ -388,4 +388,23 @@ final class AgentLoopTests: XCTestCase {
         await fulfillment(of: [told], timeout: 2)
         XCTAssertEqual(SaarthiShortcuts.appShortcuts.count, 1)
     }
+
+    func testLostConnectionCanBeResumedWithTodoAndNotes() async throws {
+        let down = StubProtocol.Reply(status: 500, body: #"{"error":{"type":"api_error","message":"down"}}"#)
+        let work = SSE.message([SSE.tool("w", "todo_write", ["items": [["id": "1", "text": "First", "status": "done"], ["id": "2", "text": "Second", "status": "pending"]]]),
+                                SSE.tool("n", "note_save", ["title": "Price", "content": "12"])], stop: "tool_use")
+        make(.ask, [work] + Array(repeating: down, count: 5) + [end, end])
+        loop.send("go")
+        await loop.finished()
+        let id = try XCTUnwrap(loop.interrupted?.id)
+        XCTAssertEqual(loop.run?.status, .failed)
+        loop.resume()
+        await loop.finished()
+        XCTAssertEqual(loop.run?.id, id, "the same run goes on")
+        XCTAssertEqual(restored, [], "the tabs never closed")
+        let last = try XCTUnwrap(StubProtocol.requests[6]["messages"]?.array?.last).text
+        for part in ["Second", "Price", "Leave finished items alone"] { XCTAssertTrue(last.contains(part), last) }
+        XCTAssertNil(loop.interrupted)
+        assertValid()
+    }
 }

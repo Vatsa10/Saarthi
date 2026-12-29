@@ -104,11 +104,16 @@ final class AgentLoop {
     func resume() {
         guard state == .idle, let r = interrupted else { return }
         interrupted = nil
-        config.restoreTabs(r.tabURLs)
+        // After a lost connection the tabs are still open.
+        let restarted = run?.id != r.id
+        if restarted { config.restoreTabs(r.tabURLs) }
         permissions.beginTask()
         tools.beginTask()
         run = r
-        chat.conversation.appendUserText(config.context(chat), "<system-reminder>The app restarted and your tabs were reopened with new ids. Read the page again, then continue the task.</system-reminder>")
+        chat.conversation.appendUserText(config.context(chat), """
+        <system-reminder>\(restarted ? "The app restarted and your tabs were reopened with new ids." : "The connection was lost and is back.") Read the page again, then continue the task \
+        with the first todo item that is not done. Leave finished items alone, and never repeat a send, payment or deletion that may already have happened.</system-reminder>
+        """)
         begin()
     }
 
@@ -208,7 +213,7 @@ final class AgentLoop {
     // MARK: - Loop
 
     private func runLoop() async {
-        var end = TaskRun.Status.done
+        var end = TaskRun.Status.done, dropped = false
         defer {
             streaming = ""
             status = ""
@@ -219,6 +224,7 @@ final class AgentLoop {
             let answer = chat.items.dropFirst(run?.firstItem ?? 0).last { $0.kind == .assistant }?.text
             run?.finalAnswer = answer
             checkpoint()
+            if dropped { interrupted = run }
         }
         do { end = try await loop() }
         catch is CancellationError {
@@ -228,6 +234,11 @@ final class AgentLoop {
         } catch {
             chat.conversation.closePending(reason: "The task ended because of an error.")
             fail(Fault(error))
+            // The work so far is kept, so offer to go on once the connection is back.
+            switch error as? APIError {
+            case .transient, .overloaded: dropped = true
+            default: break
+            }
             if error as? APIError == .keyRejected { onKeyRejected() }
         }
     }
