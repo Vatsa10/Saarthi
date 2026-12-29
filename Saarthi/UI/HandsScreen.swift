@@ -4,6 +4,7 @@ import SwiftUI
 struct HandsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     var asSheet = false
     @State private var pairing = false
     @State private var problem: String?
@@ -26,7 +27,7 @@ struct HandsScreen: View {
             row("eye", "Everything on the screen of the app in use goes to the model, with a picture when it asks for one. Close private pages and messages first.")
             row("person.badge.key", "Your own logins are active. Saarthi asks you before it pays, sends, deletes or changes an account. No answer in 60 seconds counts as no.")
             row("mic", "The microphone stays on during a task, only to keep Saarthi running in the background. Nothing is recorded or sent.")
-            row("laptopcomputer", "It needs Developer Mode and a second app, Saarthi Hands (iOS shows its name as iCTRL), signed with your own Apple account and started from a Mac after every restart of the iPhone.")
+            row("laptopcomputer", "It needs Developer Mode and a second app, Saarthi Hands (iOS shows its name as iCTRL), signed with your own Apple account. A Mac installs it once. After a restart of the iPhone it must be made ready again, from a Mac or with the iCTRL app on the iPhone.")
             row("exclamationmark.triangle", "iOS shows “Automation Running” while Saarthi Hands is on. An app like this cannot be in the App Store.")
         } header: { Text("Before you use Hands") } footer: {
             Text("You can stop a task at any time in the Dynamic Island, on the Lock Screen or in Saarthi. It also stops by itself when the iPhone locks, when a system question appears or when another app comes to the front.")
@@ -37,6 +38,12 @@ struct HandsScreen: View {
 
     private var pair: some View {
         Section {
+            // The second app starts its server and comes back here.
+            Button("Start Saarthi Hands") {
+                openURL(URL(string: "ictrl://start?callback=saarthi://hands")!) { ok in
+                    problem = ok ? nil : "Saarthi Hands is not on this iPhone. Install it once with tools/install.sh."
+                }
+            }
             if let f = app.handsFingerprint {
                 LabeledContent("Paired, key") { Text(f).monospaced() }
                 Button("Remove pairing", role: .destructive) { app.unpairHands() }.disabled(app.loop.isActive)

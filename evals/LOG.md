@@ -115,3 +115,46 @@ claude-opus-5-6 graded 20 saved runs again (10 passed, 10 not): it agrees with c
 ## Phase 4: second-site hard set (d7e823e)
 
 11 of 13 runs, all three repeats of l5 among them. d5: the title of one story was given with its tag. p5: the list was read after a filter had changed the address and before the new list had come; clicks now wait for that (test `testAFilterThatChangesTheAddressFirstIsWaitedFor`). c3 passes on DOAB. c1 failed again (35 steps, 1.6M tokens): it gave a phone from 2025 as one from 2026.
+
+## Phase 4: speed, measured (8fab41c)
+
+The same 21 dev tasks, seconds in the app (model and tools, without the recorder):
+
+| Run | Passed | Seconds | Model | Tools | Steps | Cost |
+|---|---|---|---|---|---|---|
+| ab2af47, before the cuts | 21 of 21 | 492 | 271 | 220 | 97 | $0.95 |
+| 5bbc552 with the filter wait | 21 of 21 | 494 | 310 | 183 | 90 | $0.72 |
+| 8fab41c, effort `low` | 20 of 21 | 483 | 260 | 223 | 95 | $0.71 |
+
+- One stream in the second run was silent for 57 seconds. A stream that is silent for 25 seconds is now dropped and asked again.
+- Effort `low` saves nothing worth having, so the default stays. Its one fail (e2-scroll) is an answer that the judge passed in the other runs.
+- Most time is in three tasks (d2-ixigo, c3-book, g2-parks), and there in waits the agent asks for and in pages that load slowly.
+
+## Phase 4: hard tasks that had never run (8fab41c)
+
+w1, h1, h4, m1, m3, g3, s2: 7 of 7 on the first run.
+
+## Phase 4: flakiness
+
+The 16 WebGames tasks that once failed and later passed, three times each on one build (8fab41c): 48 of 48. Their earlier fails were on older builds, so they were faults that got fixed and not chance. The first attempt at this run had no page server and was thrown away (6 runs); the runner now refuses to start without it.
+
+## Phase 4: several calls in one reply against one (b109252)
+
+The 11 multi_constraint and lookalike tasks, one run each:
+
+| | Passed | Replies | Seconds in the app | Cost |
+|---|---|---|---|---|
+| several calls in a reply | 10 of 11 | 166 | 1173 | $1.75 |
+| one call in a reply | 9 of 11 | 210 | 868 | $1.35 |
+
+Several calls do not cost accuracy: c6 failed there and passed with one; c4 and c5 the other way round, and the c5 answer was much the same in both. With one run each, a difference of one task means nothing. One call at a time was faster here only because it took fewer screenshots; see the next section.
+
+## Phase 4: what made long tasks slow
+
+In c2 a small reply took 2 seconds at the start and 17 seconds at the end, with only 40,000 tokens of context. The time grew by 0.55 seconds for each screenshot in the history: every request sends all earlier pictures again, 178 kB each, and this line uploads 250 kB a second. Now a whole screen is packed as JPEG at 0.35 in place of 0.6 (94 kB, small text still sharp) and bodies over 100 kB go out as gzip, which the API accepts with the same token count (about 26% less; not documented, so a refused body is sent again as it is). A picture now adds about 0.1 seconds.
+
+c2 283 to 128 seconds, l3 92 to 34 (its first run also had a stalled stream). Both pass.
+
+## Phase 4: a lower compaction limit
+
+`compactAt=40000` against 80,000 on c1, c2, c4, c5, c6: 3 of 5 against 4 of 5, 977 seconds against 962, $1.70 against $1.51. No gain, so 80,000 stays.

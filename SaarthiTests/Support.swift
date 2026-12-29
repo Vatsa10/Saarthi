@@ -18,13 +18,14 @@ final class StubProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
-        var data = Data()
+        var data = Data(), packed = false
         if let s = request.httpBodyStream {
             s.open()
             var buf = [UInt8](repeating: 0, count: 65536)
             while case let n = s.read(&buf, maxLength: buf.count), n > 0 { data.append(contentsOf: buf[..<n]) }
         }
-        Self.requests.append((try? JSONValue.parse(data)) ?? .null)
+        packed = request.value(forHTTPHeaderField: "content-encoding") == "gzip"
+        Self.requests.append(packed ? ["gzip": .int(data.count)] : (try? JSONValue.parse(data)) ?? .null)
         let r = Self.replies.isEmpty ? Reply(status: 400, body: #"{"error":{"type":"invalid_request_error","message":"no reply left"}}"#) : Self.replies.removeFirst()
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: r.status, httpVersion: nil, headerFields: r.headers)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(r.body.utf8))

@@ -38,6 +38,8 @@ build || build || { echo "Failed. Errors from build/saarthi.log:"; grep -E "erro
 
 echo "3/3  Installing on the iPhone"
 xcrun devicectl device install app --device "$PHONE" vendor/iCTRL/iCTRLUITests-Runner.ipa >/dev/null
+# The helper that makes the iPhone ready after a restart without a Mac. Hands also works without it, so a failure here is only told.
+xcrun devicectl device install app --device "$PHONE" vendor/iCTRL/iCTRL.ipa >/dev/null || echo "The iCTRL app was not installed. After a restart of the iPhone you will need tools/start-hands.sh."
 xcrun devicectl device install app --device "$PHONE" build/device/Build/Products/Debug-iphoneos/Saarthi.app >/dev/null
 tools/start-hands.sh >/dev/null || { echo "Installed, but Saarthi Hands did not start. On the iPhone, trust your developer account under Settings, General, VPN & Device Management, then run tools/start-hands.sh"; exit 1; }
 echo "Done. Open Saarthi on the iPhone, then Settings, Hands, Pair."

@@ -11,6 +11,8 @@ Nothing here has been run yet. Work from top to bottom and stop at the first ste
 5. The runner asks to send notifications. Allow it. "Automation Running" appears.
 6. In Saarthi: paste the API key, then Settings > Hands, read the notice, Pair, and allow the request.
 
+7. Restart the iPhone and leave the Mac unplugged. Follow "Without a Mac" in the README, then tap Settings > Hands > Start Saarthi Hands. Expect: iOS may ask for the passcode, then Saarthi comes back to its Hands screen.
+
 ## Safety, before any task
 
 | Do | Expect |

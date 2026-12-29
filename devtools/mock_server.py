@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Serves the fixtures and plays a scripted model for POST /v1/messages. Standard library only."""
+import gzip
 import argparse
 import json
 import os
@@ -214,7 +215,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, "application/pdf" if path.endswith(".pdf") else "text/html; charset=utf-8", f.read())
 
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))
+        raw = self.rfile.read(int(self.headers.get("content-length", 0)))
+        body = json.loads(gzip.decompress(raw) if self.headers.get("content-encoding") == "gzip" else raw)
         if args.fixtures_only or self.path != "/v1/messages":
             return self.error(404, "not_found_error", "not served")
         with lock:

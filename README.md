@@ -51,7 +51,7 @@ A free Apple ID signs the app for 7 days. The minimum version is iOS 17, but onl
 What it costs you:
 
 - The iPhone must be in Developer Mode.
-- A second app, Saarthi Hands (`vendor/iCTRL`; iOS shows its name as iCTRL), signed with your Apple account. It must be started from a Mac after every restart of the iPhone. A free Apple ID signs it for 7 days.
+- A second app, Saarthi Hands (`vendor/iCTRL`; iOS shows its name as iCTRL), signed with your Apple account. A Mac installs it once. After every restart of the iPhone it must be made ready again: from a Mac, or on the iPhone itself with the steps below. A free Apple ID signs it for 7 days, a paid account for a year.
 - iOS shows "Automation Running" while it is on.
 - Everything on the screen of the app in use is sent to the model.
 - An app like this cannot be in the App Store.
@@ -64,6 +64,16 @@ tools/start-hands.sh              # after every restart of the iPhone
 ```
 
 Then in Saarthi: Settings > Hands, read the notice, tap Pair and allow the request. The hand button in the chat header starts a Hands chat.
+
+### Without a Mac, after the first install
+
+Not tried on an iPhone yet. `tools/install.sh` also installs the app iCTRL, which can do on the iPhone what Xcode does after a restart. Once:
+
+1. Install LocalDevVPN from the App Store and connect it. It only links the iPhone to itself.
+2. While the Mac is still there, make a RemotePairing file with [idevice_pair](https://github.com/jkcoxson/idevice_pair) ("Remote pairing") and send it to the iPhone. Whoever has this file can control the iPhone, so delete it from the Mac and from Files afterwards.
+3. In iCTRL: Settings > Runtime requirements > Mount without a Mac, choose the file, download the image (about 100 MB), mount it.
+
+After every restart, on Wi-Fi: connect LocalDevVPN, tap Re-mount in iCTRL, then Settings > Hands > Start Saarthi Hands in Saarthi.
 
 What the code enforces, in every mode including Auto:
 

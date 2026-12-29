@@ -10,6 +10,8 @@ struct SaarthiApp: App {
             BrowserScreen()
                 .environment(app)
                 .onChange(of: phase) { _, p in app.scenePhase(p) }
+                // Saarthi Hands comes back here once it runs. Any app can open this, so it only shows the screen.
+                .onOpenURL { if $0.host() == "hands" { app.showHands = true } }
                 #if DEBUG
                 .task { await app.runLaunchArguments() }
                 #endif

@@ -25,6 +25,7 @@ targets:
       path: Saarthi/App/Info.plist
       properties:
         CFBundleDisplayName: Saarthi
+        CFBundleURLTypes: [{CFBundleURLName: saarthi, CFBundleURLSchemes: [saarthi]}]
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]

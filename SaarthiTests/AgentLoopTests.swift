@@ -201,6 +201,24 @@ final class AgentLoopTests: XCTestCase {
         assertValid()
     }
 
+    func testLargeBodiesArePackedAndSentPlainWhenRefused() async throws {
+        StubProtocol.reset([.init(status: 400, body: #"{"error":{"type":"invalid_request_error","message":"bad body"}}"#), end, end])
+        let client = AnthropicClient(protocolClasses: [StubProtocol.self], sleep: { _ in }) { .init(baseURL: URL(string: "https://api.test")!, apiKey: "k") }
+        let big: JSONValue = ["model": "m", "text": .string(String(repeating: "abc ", count: 50_000))]
+        _ = try await client.stream(big)
+        XCTAssertNotNil(StubProtocol.requests[0]["gzip"])
+        XCTAssertEqual(StubProtocol.requests[1], big)
+        _ = try await client.stream(big)
+        XCTAssertEqual(StubProtocol.requests[2], big, "it does not try again")
+    }
+
+    func testGzipIsRead() throws {
+        // The check value of this text, as gzip(1) writes it, and the length.
+        let z = try XCTUnwrap(Data("hello".utf8).gzipped)
+        XCTAssertEqual([UInt8](z.suffix(8)), [0x86, 0xa6, 0x10, 0x36, 5, 0, 0, 0])
+        XCTAssertEqual(try (z.dropFirst(10).dropLast(8) as NSData).decompressed(using: .zlib) as Data, Data("hello".utf8))
+    }
+
     func testASilentStreamIsAskedAgain() async throws {
         StubProtocol.reset([SSE.message([SSE.text("par")], stop: nil), end])
         StubProtocol.stallFirst = true

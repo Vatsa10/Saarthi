@@ -9,6 +9,9 @@ final class AnthropicClient {
     private let endpoint: () -> Endpoint
     private let sleep: (Double) async throws -> Void
     private let silence: Double
+    /// Set when the server refused a compressed body.
+    private var plainBodies = false
+    private var lastWasPacked = false
     private static let log = Logger(subsystem: "Saarthi", category: "api")
 
     init(protocolClasses: [AnyClass]? = nil, silence: Double = 25,
@@ -37,7 +40,7 @@ final class AnthropicClient {
             onText("")
             var request = self.request(body)
             // A stream that goes silent early is dropped and asked again. Only the first try is this short, in case the reply is just slow.
-            if !tried { request.timeoutInterval = self.silence }
+            if !tried { request.timeoutInterval = self.silence + Double(request.httpBody?.count ?? 0) / 50_000 }
             tried = true
             let (bytes, response) = try await self.session.bytes(for: request)
             var parser = SSEParser(), acc = ResponseAccumulator(), line = Data(), text = ""
@@ -96,6 +99,10 @@ final class AnthropicClient {
             catch let e as APIError {
                 switch e {
                 case .transient: break
+                case .badRequest where lastWasPacked && !plainBodies:
+                    // Perhaps this server does not take compressed bodies. If it was something else, the same error comes back.
+                    plainBodies = true
+                    continue
                 case .overloaded(_, let seconds): wait = seconds; limit = overloadRetries ?? retries
                 default: throw e
                 }
@@ -103,6 +110,8 @@ final class AnthropicClient {
             }
             catch let e as URLError {
                 if e.code == .cancelled || Task.isCancelled { throw CancellationError() }
+                // A dead connection would only stall the next try as well.
+                if e.code == .timedOut { await session.flush() }
                 guard Self.transientCodes.contains(e.code) else { throw APIError.badRequest(e.localizedDescription) }
                 failure = .transient(e.localizedDescription)
             }
@@ -122,7 +131,16 @@ final class AnthropicClient {
         r.setValue(e.apiKey, forHTTPHeaderField: "x-api-key")
         r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         r.setValue("application/json", forHTTPHeaderField: "content-type")
-        r.httpBody = body.data
+        let data = body.data
+        // Screenshots go up again with every request, so a long task on a slow line waits mostly for the upload.
+        if !plainBodies, data.count > 100_000, let small = data.gzipped {
+            r.httpBody = small
+            r.setValue("gzip", forHTTPHeaderField: "content-encoding")
+            lastWasPacked = true
+        } else {
+            r.httpBody = data
+            lastWasPacked = false
+        }
         return r
     }
 

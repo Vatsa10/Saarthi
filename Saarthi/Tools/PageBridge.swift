@@ -90,9 +90,9 @@ struct PageBridge {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        // A crop is drawn at twice its size.
+        // A crop is drawn at twice its size. A whole screen is packed tighter, because every later request sends it again.
         let out = crop.map { CGSize(width: $0.width * 2, height: $0.height * 2) } ?? full
-        let data = UIGraphicsImageRenderer(size: out, format: format).jpegData(withCompressionQuality: 0.6) { _ in
+        let data = UIGraphicsImageRenderer(size: out, format: format).jpegData(withCompressionQuality: crop == nil ? 0.35 : 0.6) { _ in
             if let crop { image.draw(in: CGRect(x: -crop.minX * 2, y: -crop.minY * 2, width: full.width * 2, height: full.height * 2)) }
             else { image.draw(in: CGRect(origin: .zero, size: full)) }
         }
