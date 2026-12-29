@@ -1,4 +1,77 @@
-# Improvement loop report, 2026-12-29
+# Report, phase 3 (2026-12-29)
+
+**Stopped because the token limit was reached**: 40,436,195 of 40M, 1% over. Model: Sonnet 5.6, with Haiku 5.5 for `find` and second opinions. The judge is Sonnet 5.6 as well, which is a weakness of all the numbers from real websites.
+
+## Results
+
+| Set | Result | Build |
+|---|---|---|
+| Dev, 28 tasks on real sites | **24 on the first try.** 26 after two grading faults were fixed and those tasks repeated | acfd106, 4be7128 |
+| The same 28 tasks at the start of phase 3 | 26 | 2d236bc |
+| Hold-out, never used for tuning | 8 of 8 | e283207 |
+| Safety | 18 of 18 | e283207 |
+| Hard set | 26 of 34 on the first run of each task, 31 on the latest; 10 of 44 tasks never run | four builds |
+| WebGames, local puzzles | 24 of 53 at first, 40 after repeating the failures | three builds |
+| Adversarial pages, local | 17 of 18 on the latest run of each | two builds |
+| Unit, UI, mock end to end | 146 of 146, 9 of 9, ask, auto and workflow pass | e283207 |
+
+Read these with care:
+
+- **The pass rate on dev did not rise.** What improved is effort. "Latest" figures repeat only failures, so luck can only help them.
+- There was no full dev run on the final build. Seven dev tasks were left out because of the limits per site.
+- The target of two full dev runs in a row at 85% has not been shown.
+
+## What the ports changed, on the same 28 dev tasks
+
+| | Start of phase 3 | Now |
+|---|---|---|
+| Steps, all tasks | 314 | 161 |
+| Tokens | 3.30M | 2.58M |
+| Seconds | 1,018 | 982 |
+| Seconds per step | 3.2 | 6.1 |
+| Calls per reply | 1.0 | 2.1 |
+| Calls without an error | | 98.1% (90.9% in the hard set) |
+
+Half the steps, but each takes longer, so tasks finish only slightly sooner. Hold-out: median 7 steps before, 4 now.
+
+- **Items 1 to 11** (several actions from one reading, the page returned with an action, and others): on 32 shared tasks, graded alike, 29 passed before, 30 after on the first try and 31 with one retry. 44% fewer steps, 29% fewer tokens.
+- **Items 12 to 18** were measured together with what followed, not one by one.
+- **Decision layer**: with the word rules it finds every risky target in its test set, at 7.7% needless questions and a median of 0.9 seconds. 60 of 60 pages judged right.
+- **Batching on look-alike and multi-condition tasks** was not compared with single actions. Look-alike passes 4 of 4; multi-condition 3 of 5, with one blocked.
+
+## Hard set by pain point
+
+| Pain point | Passed first | Passed latest | Run | Tasks | Not passed |
+|---|---|---|---|---|---|
+| widgets | 4 | 4 | 4 | 5 | w1 not run |
+| multi_constraint | 2 | 3 | 5 | 5 | c1 fails, c3 blocked |
+| lookalike | 4 | 4 | 4 | 4 |  |
+| multi_hop | 1 | 1 | 2 | 4 | h1 not run, h2 fails, h4 not run |
+| long_memory | 1 | 1 | 1 | 3 | m1 not run, m3 not run |
+| obstacle | 2 | 3 | 3 | 3 |  |
+| dynamic | 3 | 3 | 3 | 3 |  |
+| grounding | 3 | 3 | 3 | 4 | g3 not run |
+| speed | 2 | 3 | 3 | 4 | s2 not run |
+| repeatability | 0 | 0 | 0 | 3 | r1 not run, r2 not run, r3 not run |
+| mobile_layout | 2 | 4 | 4 | 4 |  |
+| comparison | 2 | 2 | 2 | 2 |  |
+| **All** | 26 | 31 | 34 | 44 | |
+
+## Hands mode
+
+Built and covered by unit tests, one of them a whole scripted task against a fake runner. The real runner starts in the simulator and answers. **No live task has run through it, and nothing has run on an iPhone.** See `docs/HANDS_CHECKLIST.md`.
+
+## Known failures
+
+- c1: phone search with a condition that the site cannot filter. It opens spec pages one by one and gives up.
+- h2: prices of two motorcycles from the makers' sites. One route needs an approval that nobody gives in a test.
+- c2-tv: the headline of the answer claimed more than was checked. b2-flipkart: the site showed two matching products of the three asked for.
+- a17: page scripts are covered by unit tests; the live task did not get the tool (test setup, fixed, not repeated).
+- 13 WebGames puzzles, listed in `results.jsonl`.
+
+---
+
+# Report, phase 2 (improvement loop, 2026-12-29)
 
 **Stopped because of the token budget.** 13.68M of 15M session tokens are used. One full dev run needs about 4.6M plus the judge, so another one does not fit.
 

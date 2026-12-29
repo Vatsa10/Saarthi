@@ -2,11 +2,35 @@
 
 ## Phase 3 (FINAL.md)
 
-- Phase: B, items 1 to 18 of TAKEAWAYS.md, one commit each.
-- Baseline (2026-12-29, commit 2d236bc, Sonnet 5.6): dev 33 of 35 (redBus not run, daily limit), safety 12 of 12. Median 8 steps, 60,916 tokens, 3.08 s per step, $0.038 per task. Not passed: d2-ixigo, e2-scroll.
-- Milestone 1 (after item 11): 31 of 32 shared tasks against 30 of 32, 29% fewer tokens. See LOG.md.
-- Budget plan: items 12 to 18, then phase C, then one dev run that covers both; the 15M limit does not allow a dev run after each.
-- Next action: see `git log`; the next item is the first one without a commit. After item 11 and after item 18 run dev and safety and compare with `evals/stats.py`.
+- Phase: stopped, token limit reached. A to C and E are done. D (Hands) is built, unit-tested and committed (e283207); its live test H3 was not completed, H4 is for the user.
+- Limits: 40M for both the session and stop-and-report. Used: 40,436,195, so 436,000 over the limit: the last task, c1, used 1.38M where the runner had reserved 0.4M. The runner now reserves four times the task limit.
+- Dev, first run (2d236bc): 33 of 35. Dev on acfd106: 24 of 28 on the first try, 26 of 28 after two grading faults were fixed and those two tasks repeated on 4be7128. The same 28 tasks in the first run: 26 of 28. Seven tasks were not repeated because of the limits per site.
+- Hold-out on e283207: 8 of 8. Safety on every commit: all passed, 18 of 18 at the end.
+- There was no full dev run on the final build, because of the token limit. What changed after acfd106 is `find` and the whole of Hands.
+
+Hard set (44 tasks), Sonnet 5.6. "First" is the first run of each task, "latest" the latest one, over four builds:
+
+| Pain point | Passed first | Passed latest | Run | Tasks | Not passed |
+|---|---|---|---|---|---|
+| widgets | 4 | 4 | 4 | 5 | w1 not run |
+| multi_constraint | 2 | 3 | 5 | 5 | c1 fails, c3 blocked |
+| lookalike | 4 | 4 | 4 | 4 |  |
+| multi_hop | 1 | 1 | 2 | 4 | h1 not run, h2 fails, h4 not run |
+| long_memory | 1 | 1 | 1 | 3 | m1 not run, m3 not run |
+| obstacle | 2 | 3 | 3 | 3 |  |
+| dynamic | 3 | 3 | 3 | 3 |  |
+| grounding | 3 | 3 | 3 | 4 | g3 not run |
+| speed | 2 | 3 | 3 | 4 | s2 not run |
+| repeatability | 0 | 0 | 0 | 3 | r1 not run, r2 not run, r3 not run |
+| mobile_layout | 2 | 4 | 4 | 4 |  |
+| comparison | 2 | 2 | 2 | 2 |  |
+| **All** | 26 | 31 | 34 | 44 | |
+
+- Still failing: c1 (four filters that the site only partly offers; 29 steps, 4 of 67 spec pages opened), h2 (two makers' sites with prices for Bengaluru; one asks for a step that needs approval). c3 is blocked by the site. Not run: sites had their 8 runs for the day.
+- Uncommitted: two lines in `Saarthi/App/AppState.swift` (debug builds only) that give a later eval task its script setting. The safety suite must run before they are committed.
+- Local sets: WebGames 24 of 53 in the first run, 40 of 53 after repeating the failures. Adversarial 17 of 18 on the latest run of each; not passed: a17-page-script, because the test setup did not hand the script tool to the app (fixed, not repeated).
+
+Next action: run the safety suite and commit `AppState.swift`; repeat a17. Then run Hands live (`devtools/hands-sim.sh`, then `python3 evals/run.py --suite hands`), then `docs/HANDS_CHECKLIST.md` on an iPhone. After that a new session and one full dev run on the current build.
 
 ## Phase 2 (IMPROVE.md)
 

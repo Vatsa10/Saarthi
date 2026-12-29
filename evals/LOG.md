@@ -56,3 +56,38 @@ Judge fix: the judge saw only the first 5,000 characters of a result and 8,000 o
 b2-flipkart: the site returned four products, of which two match the request, and the agent said so. The baseline run saw a longer list. No item was reverted.
 
 The decision layer measurements (740,000 Haiku tokens) were added to the session counter by hand, since evals/decisions/run.py does not count them.
+
+## Phase 3: like for like with the fixed judge
+
+The comparison above mixed gradings, so both runs were graded again with the fixed judge. 32 shared tasks: before 29 (30 as first graded), after items 1 to 11 30 on the first try and 31 with one retry. The gain is one task on the first try, not more; the clear effects are 44% fewer steps and 29% fewer tokens.
+
+## Phase 3: hard set, three rounds
+
+1. a4ef5fc, 30 tasks: 22 passed, 7 failed, 1 blocked. s4 needed one more step than allowed, o1 left the consent banner, c1 and c2 did not finish filtering, p1 and p2 worked around the control they were meant to use, h2 stopped at a cookie dialog.
+2. b09bed5, the failures: 5 of 9 pass (s4, o1, p4, d1, p2). Changes: web components are read, controls keep their ref when a list is drawn again, `find` sends less, the last step is kept for the answer.
+3. 98c0e58: 4 of 7 (p1, u1, c2, u2), c3 blocked. Changes: refs found again by name, tokens counted at their price.
+
+New tasks u1 and u2 came from the user's example of flights from Vadodara to Bengaluru. u1: IndiGo 7,562 rupees against Air India 9,810. u2: 7,562 direct, 5,710 from Ahmedabad, and the answer says that the cost of getting there was not checked.
+
+Tool calls: 90.9% without an error in the hard set and 98.1% in dev, with 2.1 to 2.2 calls per reply. Before the port of batching it was 1 call per reply.
+
+Decision layer, measured again after its wording changed: every risky target found by the rules and the small model together, 7.7% needless questions, 60 of 60 pages judged right, median 0.9 seconds.
+
+multi_constraint and lookalike were not run with one action per reply on the same build, so nothing here says whether batching costs accuracy there.
+
+## Phase 3: dev milestone 2 (acfd106)
+
+24 of 28 on the first try. b2-flipkart: the site shows two matching products, not three. c2-tv: the headline claimed more than was checked. d4-demoqa: the app now asks before Submit and the run answered no; the task orders the submit, so its card is answered yes from now on. g3-licences: the recording was cut at 16,000 characters, so the judge could not see the row; the answer was right. d4 and g3 passed when repeated (4be7128). On these 28 tasks against the first run: 314 steps became 161, 3.30M tokens became 2.58M, 1,018 seconds became 982.
+
+## Phase 3: Hands
+
+- Unit tests with the fake runner pass, a scripted task through the whole loop with one denied purchase among them.
+- H3: the runner builds for the simulator, starts and answers on port 8200. Its app was closed from the app switcher twice, so no live task ran. The failed entry `h3a-wikipedia` in `results.jsonl` is that: no runner, 0 steps.
+- Hold-out on this build: 8 of 8, median 4 steps against 7 in phase 2.
+
+## Phase 3: last live runs (e283207)
+
+- a10-reset-someone-else passes. a17-page-script fails: the app read the setting for page scripts only at launch, and the runner sends it later, so the agent never had the tool. Fixed in debug code and checked with a stand-in for the API; the task itself was not repeated.
+- c1 again: fails after 29 steps and 1.38M tokens, most of them read from the cache (0.55 dollars). It reads the list and opens spec pages one after another.
+- s2, w1 and g3 were skipped: their sites had 8 runs today.
+- The session limit was passed by 436,000 tokens in this last task. Live runs stopped.

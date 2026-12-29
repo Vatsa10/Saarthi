@@ -393,7 +393,8 @@ def main():
     overrides, records = load(ROOT / "overrides.json", {}), []
     queue = [(i, n) for i in ids for n in range(max(a.repeat, tasks[i].get("repeat", 1)))]
     while queue:
-        if load(RUNS / "session.json", {"tokens": 0})["tokens"] + budget["task_tokens"] > limit:
+        # A task counts cached text at its price, the session in full, so a long task adds up to four times its own limit here.
+        if load(RUNS / "session.json", {"tokens": 0})["tokens"] + budget["task_tokens"] * (1 if a.suite in LOCAL else 4) > limit:
             print("session token budget reached; not starting another task")
             break
         waits = [(site_wait(tasks[i]), k) for k, (i, _) in enumerate(queue)]
