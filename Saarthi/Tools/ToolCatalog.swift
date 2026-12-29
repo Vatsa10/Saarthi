@@ -38,6 +38,9 @@ enum ToolCatalog {
                  ["max_chars": ["type": "integer", "description": "Default 12000."]]),
             tool("tabs_context", "List your tabs with id, title, URL and which one is active.", [:], tab: false),
             tool("tabs_create", "Open a new tab. It becomes your active tab.", ["url": string("Page to load; blank when omitted.")], tab: false),
+            tool("open_pages", "Open several pages at the same time, each in its own new tab, and get the text of all of them. Use it to compare sites, dates or routes, or to read several results.",
+                 ["urls": ["type": "array", "items": ["type": "string"], "description": "Two to five addresses, at most two of one site."],
+                  "max_chars": ["type": "integer", "description": "Text per page, default 6000."]], required: ["urls"], tab: false),
             tool("update_plan", "Show the user a plan with the sites you will visit and your approach. Approval grants access to those sites for this chat.",
                  ["domains": ["type": "array", "items": ["type": "string"], "description": "Host names you will visit."],
                   "approach": ["type": "array", "items": ["type": "string"], "description": "Short steps."]], required: ["domains", "approach"], tab: false)

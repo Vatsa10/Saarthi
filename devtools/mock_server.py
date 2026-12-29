@@ -125,6 +125,11 @@ def all_ran(results):
     state["tree"] = result_text(results[-1])
 
 
+def two_pages(results):
+    all_ran(results)
+    need(state["tree"].count("tabId: ") == 2 and "form.html" in state["tree"] and "long.html" in state["tree"], "not both pages: " + state["tree"][:500])
+
+
 def bag_filled(results):
     all_ran(results)
     need("Bag: Swift 3, size 9" in state["tree"], "the bag is wrong: " + state["tree"][:500])
@@ -142,7 +147,8 @@ READ = [("get_page_text", {}), ("read_page", {})]
 TODO = ["Search", "Read both pages", "Add the cheapest shoe rated 4 or more"]
 WORKFLOW = [
     ("plan", None, lambda: [todo("pending")]),
-    ("open", all_ran, lambda: [("navigate", {"url": fixture().replace("form", "shop")}), ("read_page", {})]),
+    ("open two pages at once", all_ran, lambda: [("open_pages", {"urls": [fixture(), fixture().replace("form", "long")]})]),
+    ("open", two_pages, lambda: [("navigate", {"url": fixture().replace("form", "shop")}), ("read_page", {})]),
     ("search in one turn", all_ran, lambda: [("form_input", {"ref": ref(state["tree"], 'textbox "Search shoes"'), "value": "running"}), click('button "Search"')]),
     ("read page 1", all_ran, lambda: READ),
     ("next page", first_page, lambda: [click('button "Next page"')]),

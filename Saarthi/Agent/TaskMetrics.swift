@@ -11,7 +11,7 @@ struct TaskMetrics {
     private(set) var actions = 0
 
     mutating func record(_ call: ToolCall, _ r: ToolResult, now: Date = Date()) {
-        guard ["navigate", "tabs_create", "form_input", "computer", "javascript_tool"].contains(call.name), !PageTrust.looks(call), !r.isError else { return }
+        guard ["navigate", "tabs_create", "open_pages", "form_input", "computer", "javascript_tool"].contains(call.name), !PageTrust.looks(call), !r.isError else { return }
         actions += 1
         if firstAction == nil { firstAction = now.timeIntervalSince(started) }
     }

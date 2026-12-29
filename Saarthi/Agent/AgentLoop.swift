@@ -488,6 +488,7 @@ enum ToolLabel {
         case "notes_read": return "Read notes"
         case "tabs_context": return "Checked tabs"
         case "tabs_create": return "Opened a tab"
+        case "open_pages": return "Opened \(i["urls"]?.array?.count ?? 0) pages"
         case "update_plan": return "Proposed a plan"
         case "javascript_tool": return "Ran JavaScript"
         case "computer":

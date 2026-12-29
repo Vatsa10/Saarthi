@@ -56,3 +56,9 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Decision layer: one answer of two.** When one of the two requests fails, the other answer counts. When both fail, only the rules count.
 - **Page check without waiting.** It starts when a page has settled and its result comes with the model's next look at that page, so a navigation is not slower.
 - **Routing has no `open_url` choice.** The small model can only pick from a list, not give the address. "open <address>" is found by the exact rules; everything else that names a site is a task.
+
+## Several tabs at once, and looking for a better way
+
+- `open_pages` loads two to five pages at the same time and returns the text of each. They load together but are read one after another, each on screen for a moment, because WebKit does not draw a page that is not shown. At most two pages of one site, and every site gets its permission check before anything loads.
+- Page trust is kept for each tab, so one reply can act in several tabs. A tab that opened during the reply starts as unread.
+- "Finding the best option" in the system prompt applies only when the user asks for the cheapest, fastest or best, or for a comparison. The exact answer comes first, then at most two checked alternatives within 40% more steps, compared by total cost and time. It names no site.

@@ -110,6 +110,13 @@ enum Host {
         guard let h = url?.host()?.lowercased(), !h.isEmpty else { return nil }
         return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
     }
+    /// The part of the host that names the site, so that shop.example.co.in and m.example.co.in count as one.
+    /// shortcut: guesses two-part endings such as co.in from their length; use the public suffix list if a grant ever depends on it.
+    static func site(_ url: URL) -> String {
+        let parts = (of(url) ?? "").split(separator: ".")
+        let two = parts.count > 2 && parts[parts.count - 1].count == 2 && parts[parts.count - 2].count <= 3
+        return parts.suffix(two ? 3 : 2).joined(separator: ".")
+    }
     /// Accepts "example.com", "www.example.com" or a full URL.
     static func normalise(_ s: String) -> String? {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)

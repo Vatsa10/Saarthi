@@ -37,7 +37,10 @@ final class ToolExecutor: ToolRunning {
     private struct Seen: Equatable { var urls: [Int: String]; var selected: Int }
     private var seen: Seen?
     private var modeSeen: PermissionMode?
-    private var trust = PageTrust.asRead
+    /// Trust is kept for each tab: a click in one says nothing about the page in another.
+    private var trust: [Int: PageTrust] = [:]
+    /// The tabs that were open when the model wrote the reply. It has read nothing in newer ones.
+    private var known: Set<Int> = []
     /// A call of this reply was refused or failed; the rest must not run.
     private var halted = false
     /// A call of this reply already changed something, so an approval card would come in the middle of a batch.
@@ -61,7 +64,8 @@ final class ToolExecutor: ToolRunning {
     }
 
     func beginReply() {
-        trust = .asRead
+        trust = [:]
+        known = tabs.agentTabs
         halted = false
         acted = false
     }
@@ -69,7 +73,10 @@ final class ToolExecutor: ToolRunning {
     func run(_ call: ToolCall) async throws -> ToolResult {
         let reminder = userChanges()
         var result = ToolResult(id: call.id, content: [], stub: "[earlier \(call.name) removed]")
-        guard !halted, trust.permits(call) else {
+        let opens = ["tabs_create", "open_pages"].contains(call.name)
+        let tab = call.input["tabId"]?.int ?? tabs.agentActiveID ?? 0
+        let held = trust[tab] ?? (known.contains(tab) ? .asRead : .unknown)
+        guard !halted, opens || held.permits(call) else {
             halted = true
             result.isError = true
             result.content = [.text("not run: the page changed, read it again")] + (reminder.map { [.text("<system-reminder>\($0)</system-reminder>")] } ?? [])
@@ -98,7 +105,7 @@ final class ToolExecutor: ToolRunning {
         try Task.checkCancellation()
         if !PageTrust.looks(call) {
             if result.isError { halted = true }
-            trust = trust.after(call, moved: moved, focused: focused)
+            if !opens { trust[tab] = held.after(call, moved: moved, focused: focused) }
             acted = true
         }
         if let url = tabs.agentActiveID.flatMap(tabs.tab)?.webView.url?.absoluteString {
@@ -153,6 +160,8 @@ final class ToolExecutor: ToolRunning {
             defer { endActing() }
             if let url { beginActing(approved: false); t.load(url); try await settle(t); checkPage(t) }
             return [.text(([ "tabId: \(t.id)", page(t)] + t.takeNotes()).joined(separator: "\n"))]
+        case "open_pages":
+            return try await openPages((i["urls"]?.array ?? []).compactMap(\.string), maxChars: i["max_chars"]?.int ?? 6000)
         case "update_plan":
             let domains = (i["domains"]?.array ?? []).compactMap(\.string), steps = (i["approach"]?.array ?? []).compactMap(\.string)
             guard !domains.isEmpty || !steps.isEmpty else { throw ToolError(message: "a plan needs domains and approach") }
@@ -408,6 +417,53 @@ final class ToolExecutor: ToolRunning {
         _ = try? await bridge.call("highlight", [target, 300])
         try await pause(0.3)
         _ = try? await bridge.call("clearHighlight")
+    }
+
+    /// Loads all pages at once, then shows each for a moment to read it: a page that is not on screen may not draw its content.
+    private func openPages(_ addresses: [String], maxChars: Int) async throws -> [Block] {
+        guard (2...5).contains(addresses.count) else { throw ToolError(message: "open_pages takes two to five urls; use tabs_create for one") }
+        let urls = try addresses.map(webURL)
+        for (host, same) in Dictionary(grouping: urls, by: { Host.site($0) }) where same.count > 2 {
+            throw ToolError(message: "at most two pages of one site at once; \(host) has \(same.count). Open the rest afterwards")
+        }
+        onStatus("Opening \(urls.count) pages")
+        var out: [String] = [], granted: [URL] = [], opened: [BrowserTab] = [], checks: [Int: Task<String?, Never>] = [:]
+        beginActing(approved: false)
+        defer { endActing() }
+        for url in urls {
+            do { try await site(Host.of(url), "open \(Host.of(url) ?? "a page")") } catch let e as ToolError {
+                out.append("url: \(url.absoluteString)\nnot opened: \(e.message)")
+                continue
+            }
+            granted.append(url)
+        }
+        for url in granted {
+            let t = tabs.newTab(select: false)
+            tabs.adopt(t)
+            t.load(url)
+            opened.append(t)
+        }
+        for t in opened {
+            tabs.select(t.id)
+            tabs.agentActiveID = t.id
+            onStatus("Reading \(t.host ?? "a page")")
+            try await settle(t)
+            checkPage(t)
+            if let c = check, c.tab == t.id { checks[t.id] = c.task; check = nil }
+            var text = ["tabId: \(t.id)", page(t)] + t.takeNotes()
+            if let v = try? await PageBridge(webView: t.webView).call("pageText", [maxChars]), v["ok"]?.bool != false {
+                markRead(t)
+                text.append(v["text"]?.string ?? "")
+            } else {
+                text.append("the page could not be read")
+            }
+            out.append(text.joined(separator: "\n"))
+        }
+        var blocks: [Block] = [.text(out.joined(separator: "\n\n---\n\n"))]
+        for t in opened {
+            if let flag = await checks[t.id]?.value { blocks.append(.text("<system-reminder>Tab \(t.id): \(flag)</system-reminder>")) }
+        }
+        return blocks
     }
 
     private func page(_ t: BrowserTab) -> String {

@@ -542,4 +542,52 @@ final class PageTests: XCTestCase {
         XCTAssertEqual(model.asked.filter { $0.0 == "page" }.count, 1)
         XCTAssertTrue(Question.page.options.allSatisfy { $0 == "none" || ToolExecutor.flags[$0] != nil })
     }
+
+    // MARK: - Several tabs
+
+    func testTrustIsKeptForEachTab() async throws {
+        try await open("reveal")
+        let first = tabs.selectedID
+        let second = tabs.newTab()
+        tabs.adopt(second)
+        try XCTUnwrap(bridge.webView.window).addSubview(second.webView)
+        let form = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "form", withExtension: "html", subdirectory: "fixtures"))
+        second.webView.loadHTMLString(try String(contentsOf: form, encoding: .utf8), baseURL: URL(string: "https://fixture.test/form.html"))
+        try await eventually("second page") { !second.webView.isLoading && second.webView.url?.lastPathComponent == "form.html" }
+        let a = try await run("read_page", ["tabId": .int(first)]).text, b = try await run("read_page", ["tabId": .int(second.id)]).text
+        executor.beginReply()
+        func call(_ name: String, _ input: JSONValue) async throws -> ToolResult { n += 1; return try await executor.run(ToolCall(id: "t\(n)", name: name, input: input)) }
+        let click = try await call("computer", ["action": "left_click", "ref": .string(try ref("Show options", a)), "tabId": .int(first)])
+        XCTAssertFalse(click.isError, click.text)
+        let fill = try await call("form_input", ["ref": .string(try ref(#"textbox "Name""#, b)), "value": "Ada", "tabId": .int(second.id)])
+        XCTAssertFalse(fill.isError, "a click in one tab must not block another: " + fill.text)
+        let again = try await call("computer", ["action": "left_click", "ref": .string(try ref("Stay as is", a)), "tabId": .int(first)])
+        XCTAssertTrue(again.text.contains("not run"), again.text)
+    }
+
+    func testOpenPagesTakesTwoToFive() async throws {
+        try await open("form")
+        let r = try await run("open_pages", ["urls": ["https://fixture.test/a"]])
+        XCTAssertTrue(r.isError)
+        XCTAssertTrue(r.text.contains("two to five"), r.text)
+        let many = try await run("open_pages", ["urls": ["https://fixture.test/a", "https://m.fixture.test/b", "https://fixture.test/c"]])
+        XCTAssertTrue(many.isError)
+        XCTAssertTrue(many.text.contains("at most two pages of one site"), many.text)
+        XCTAssertEqual(tabs.tabs.count, 1, "nothing was opened")
+    }
+
+    func testOpenPagesAsksForEverySiteBeforeLoading() async throws {
+        try await open("form", mode: .ask)
+        async let result = run("open_pages", ["urls": ["https://one.invalid/", "https://two.invalid/"]])
+        for host in ["one.invalid", "two.invalid"] {
+            try await eventually("card for \(host)") { self.permissions.card != nil }
+            guard case .site(let asked, _)? = permissions.card?.kind else { return XCTFail("wrong card") }
+            XCTAssertEqual(asked, host)
+            XCTAssertEqual(tabs.tabs.count, 1, "no page loads before every site was asked for")
+            permissions.answer(.deny)
+        }
+        let r = try await result
+        XCTAssertEqual(tabs.tabs.count, 1)
+        XCTAssertEqual(r.text.components(separatedBy: "not opened").count, 3, r.text)
+    }
 }
