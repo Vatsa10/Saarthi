@@ -481,4 +481,13 @@ final class PageTests: XCTestCase {
         let third = try await run("computer", ["action": "left_click", "coordinate": [705, 700]])
         XCTAssertTrue(third.isError && third.text.contains("two clicks here changed nothing"), third.text)
     }
+
+    func testActionWithoutAnAnswerIsNotRepeated() async throws {
+        try await open("hang")
+        let start = try ref("Start", try await run("read_page", [:]).text)
+        let r = try await run("computer", ["action": "left_click", "ref": .string(start)])
+        XCTAssertTrue(r.isError && r.text.contains("unknown whether the action happened"), r.text)
+        let next = try await run("computer", ["action": "left_click", "ref": .string(start)])
+        XCTAssertTrue(next.isError && next.text.contains("read the page before acting"), next.text)
+    }
 }

@@ -4,7 +4,7 @@ import WebKit
 /// Calls PageAgent.js in its private world and takes screenshots.
 @MainActor
 struct PageBridge {
-    struct Failure: Error { var message: String }
+    struct Failure: Error { var message: String; var timedOut = false }
     let webView: WKWebView
 
     /// Every page function returns a JSON string.
@@ -53,7 +53,7 @@ struct PageBridge {
                 c.resume(with: r)
             }
             start(finish)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { finish(.failure(Failure(message: timeout))) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { finish(.failure(Failure(message: timeout, timedOut: true))) }
         }
     }
 

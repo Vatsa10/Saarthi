@@ -78,6 +78,11 @@ final class ToolExecutor: ToolRunning {
         } catch let e as PageBridge.Failure {
             result.isError = true
             result.content = [.text(e.message)]
+            // It may have happened. Nothing is retried, and the next action needs a fresh reading.
+            if e.timedOut, !PageTrust.looks(call) {
+                if let id = tabs.agentActiveID { lastReadHost[id] = nil }
+                result.content = [.text("\(e.message). It is unknown whether the action happened. Do not repeat it; read the page to find out")]
+            }
         } catch let e as APIError where call.name == "find" && e != .keyRejected {
             result.isError = true
             result.content = [.text("find is unavailable: \(e.message). Use read_page.")]
@@ -309,7 +314,7 @@ final class ToolExecutor: ToolRunning {
         do { try await action() }
         catch let e as PageBridge.Failure {
             // The page navigated away under the call: that is a result, not an error.
-            if !t.webView.isLoading && t.webView.url == urlBefore { throw e }
+            if e.timedOut || !t.webView.isLoading && t.webView.url == urlBefore { throw e }
         }
         try await pause(0.4)
         try await settle(t)
