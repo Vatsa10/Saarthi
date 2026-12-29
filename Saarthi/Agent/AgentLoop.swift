@@ -38,6 +38,8 @@ final class AgentLoop {
 
     @ObservationIgnored let permissions: PermissionManager
     @ObservationIgnored var onState: (State) -> Void = { _ in }
+    /// Checks the final answer against the request, once. Nil means no check.
+    @ObservationIgnored var decisions: DecisionModel?
     @ObservationIgnored var onStatus: () -> Void = {}
     @ObservationIgnored var onKeyRejected: () -> Void = {}
     @ObservationIgnored private let client: AnthropicClient
@@ -388,8 +390,19 @@ final class AgentLoop {
                 // end_turn, stop_sequence, or a reason this build does not know.
                 chat.conversation.closePending(reason: "Not run.")
                 let open = chat.todo.filter { $0.status == .pending || $0.status == .inProgress }
-                guard !open.isEmpty, !guardUsed else { return .done }
                 // Once per run, so it cannot loop.
+                guard !guardUsed else { return .done }
+                if open.isEmpty {
+                    let answer = response.content.compactMap { if case .text(let t) = $0 { return t } else { return nil } }.joined(separator: "\n")
+                    guard metrics.modelCalls > 1, let decisions, let ask = run?.prompt, !answer.isEmpty else { return .done }
+                    status = "Checking the answer"
+                    let d = await decisions.decide(.complete, context: "REQUEST:\n\(ask.prefix(2000))\n\nANSWER:\n\(answer.prefix(3800))")
+                    try Task.checkCancellation()
+                    guard d?.choice == "no" else { return .done }
+                    guardUsed = true
+                    chat.conversation.appendUserText("<system-reminder>A quick check says that your answer may leave out a part of the request. Compare them. Do what is missing if you can, then give the complete final answer again, in full.</system-reminder>")
+                    break
+                }
                 guardUsed = true
                 chat.conversation.appendUserText("""
                 <system-reminder>These todo items are still open:

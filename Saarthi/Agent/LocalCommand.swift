@@ -13,6 +13,13 @@ enum LocalCommand: Equatable {
         "new tab": .newTab, "open new tab": .newTab, "open a new tab": .newTab
     ]
 
+    /// From the decision layer. Anything it does not name exactly is a task.
+    init?(choice: String) {
+        let all: [String: LocalCommand] = ["stop": .stop, "back": .back, "reload": .reload, "scroll_down": .scrollDown, "scroll_up": .scrollUp, "new_tab": .newTab]
+        guard let c = all[choice] else { return nil }
+        self = c
+    }
+
     init?(_ message: String) {
         let words = message.lowercased().split(whereSeparator: \.isWhitespace).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?")) }
             .filter { !$0.isEmpty && !Self.filler.contains($0) }

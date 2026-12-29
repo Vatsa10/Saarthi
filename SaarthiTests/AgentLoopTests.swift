@@ -432,4 +432,24 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertEqual(loop.metrics.actions, 1, "reading and looking are not actions")
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(loop.metrics.firstAction), 0)
     }
+
+    func testIncompleteAnswerIsSentBackOnce() async {
+        let model = FakeDecisions()
+        model.answers["complete"] = Decision(choice: "no", agreed: true)
+        make(.ask, [toolStep(1), SSE.message([SSE.text("half")], stop: "end_turn"), SSE.message([SSE.text("whole")], stop: "end_turn")])
+        loop.decisions = model
+        loop.send("Do A and B")
+        await loop.finished()
+        XCTAssertEqual(loop.run?.finalAnswer, "whole")
+        XCTAssertEqual(model.asked.count, 1)
+        XCTAssertTrue(model.asked[0].1.contains("Do A and B") && model.asked[0].1.contains("half"))
+        assertValid()
+        // No answer from the check: the run ends as before.
+        model.answers["complete"] = .some(nil)
+        make(.ask, [toolStep(1), end])
+        loop.decisions = model
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(StubProtocol.requests.count, 2)
+    }
 }

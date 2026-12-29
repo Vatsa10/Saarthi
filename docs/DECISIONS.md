@@ -54,3 +54,5 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Voice.** Recognition runs on the phone when the language allows it. A spoken task waits in the message field for Send; only whole commands such as "go back" run at once, and only opening a named site starts before the sentence ends.
 - **Decision layer: forced tool, not structured output.** Both work on Haiku 5.5. In four calls each, the forced tool answered in about 1.1 s and structured output in about 1.55 s. The time limit is 2.5 s, so speed decided.
 - **Decision layer: one answer of two.** When one of the two requests fails, the other answer counts. When both fail, only the rules count.
+- **Page check without waiting.** It starts when a page has settled and its result comes with the model's next look at that page, so a navigation is not slower.
+- **Routing has no `open_url` choice.** The small model can only pick from a list, not give the address. "open <address>" is found by the exact rules; everything else that names a site is a task.

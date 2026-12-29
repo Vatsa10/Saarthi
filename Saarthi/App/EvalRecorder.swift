@@ -46,7 +46,7 @@ final class EvalRecorder {
             see()
         }
         loop.onEvent = { [weak self] in await self?.record($0) }
-        app.send(prompt)
+        app.start(prompt)
         await loop.finished()
         await finish()
     }

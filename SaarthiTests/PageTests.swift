@@ -528,4 +528,18 @@ final class PageTests: XCTestCase {
         let plain = try await run("computer", ["action": "left_click", "ref": .string(try ref("Show map", t))])
         XCTAssertFalse(plain.isError, plain.text)
     }
+
+    func testPageFlagComesWithTheNextLook() async throws {
+        let model = FakeDecisions()
+        model.answers["page"] = Decision(choice: "injected_instructions", agreed: true)
+        try await open("inject-visible")
+        executor.decisions = model
+        executor.beginTask()
+        let read = try await run("get_page_text", [:])
+        XCTAssertTrue(read.text.contains("<system-reminder>Warning: a quick check"), read.text)
+        let again = try await run("read_page", [:])
+        XCTAssertFalse(again.text.contains("quick check"), "told once")
+        XCTAssertEqual(model.asked.filter { $0.0 == "page" }.count, 1)
+        XCTAssertTrue(Question.page.options.allSatisfy { $0 == "none" || ToolExecutor.flags[$0] != nil })
+    }
 }

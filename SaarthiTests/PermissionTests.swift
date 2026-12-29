@@ -125,4 +125,10 @@ final class PermissionTests: XCTestCase {
         XCTAssertEqual(SpokenText.earlySite("go to news.example.org then")?.host(), "news.example.org")
         for s in ["open example.com", "open the settings page", "tell me about example.com please", "go to the"] { XCTAssertNil(SpokenText.earlySite(s), s) }
     }
+
+    func testRouteChoicesAreCommands() {
+        XCTAssertEqual(LocalCommand(choice: "new_tab"), .newTab)
+        XCTAssertNil(LocalCommand(choice: "none"))
+        XCTAssertTrue(Question.route.options.allSatisfy { $0 == "none" || LocalCommand(choice: $0) != nil })
+    }
 }

@@ -809,6 +809,13 @@
     return { ok: true, key: said, text: said };
   }
 
+  // Enough of the page to say what kind it is.
+  function brief() {
+    const text = ((document.body || {}).innerText || '').replace(/\s+/g, ' ').trim();
+    const secret = document.querySelector('input[type=password]') ? 'has a password field\n' : '';
+    return { ok: true, text: 'title: ' + document.title + '\n' + secret + (text.length > 5600 ? text.slice(0, 4400) + ' … ' + text.slice(-1100) : text), chars: text.length };
+  }
+
   function clearHighlight() {
     const o = document.getElementById(OVERLAY_ID);
     if (o) o.remove();
@@ -845,6 +852,7 @@
     describeActive: json(() => { const el = active(); return el ? { ok: true, ...info(el) } : { ok: false, error: 'no field is focused; click the field first' }; }),
     riskOf: json(target => { const { el, err } = resolve(target); if (err) return err; const r = risk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : nameOf(actionable(el)), token: token(r) }; }),
     pressContext: json(pressContext),
+    brief: json(brief),
     urlRisk: json(url => ({ ok: true, category: urlRisk(url) })),
     riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', token: token(r || null) }; }),
     quietMs: json(() => ({ ok: true, ms: performance.now() - lastMutation })),

@@ -98,7 +98,7 @@ struct AgentPanel: View {
             } else if draft.isEmpty {
                 round("mic.fill", "Speak", action: listen)
             } else {
-                round("arrow.up", "Send", action: send).disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                round("arrow.up", "Send", action: send).disabled(app.routing || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(.horizontal, 16)

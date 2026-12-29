@@ -13,6 +13,9 @@ final class AppState {
     var showSettings = false
     var confirmAuto = false
     @ObservationIgnored private let island = Island()
+    @ObservationIgnored var decisions: DecisionModel?
+    /// A short message is being told apart from a command.
+    private(set) var routing = false
     @ObservationIgnored private let questions: Questions
     @ObservationIgnored private var inFront = true
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
@@ -51,6 +54,7 @@ final class AppState {
         let executor = ToolExecutor(tabs: tabs, permissions: permissions, find: FindTool(client: client) { box.loop?.addUsage($0) })
         let decisions = settings.mock ? nil : HaikuDecisions(client: client) { box.loop?.addUsage($0, decision: true) }
         executor.decisions = decisions
+        self.decisions = decisions
         executor.javascriptEnabled = { settings.allowJavaScript }
         let loop = AgentLoop(client: client, tools: executor, permissions: permissions, store: ChatStore(), config: .init(
             model: { Self.model(settings) },
@@ -66,6 +70,7 @@ final class AppState {
             restoreTabs: { tabs.restore($0) }))
         box.loop = loop
         executor.onStatus = { [weak loop] in loop?.status = $0 }
+        loop.decisions = decisions
         self.permissions = permissions
         questions = Questions(permissions: permissions)
         self.loop = loop
@@ -102,6 +107,19 @@ final class AppState {
             return
         }
         guard settings.hasKey else { showSettings = true; return }
+        let words = text.split(whereSeparator: \.isWhitespace).count
+        guard !loop.isActive, !routing, let decisions, words > 0, words < 8 else { return start(text) }
+        routing = true
+        Task {
+            let d = await decisions.decide(.route, context: text)
+            routing = false
+            if let c = d.flatMap({ LocalCommand(choice: $0.choice) }) { loop.record(text, await run(c)) } else { start(text) }
+        }
+    }
+
+    /// Gives the message to the model, whatever it says.
+    func start(_ text: String) {
+        guard settings.hasKey else { showSettings = true; return }
         tabs.adoptSelected()
         loop.send(text)
     }
@@ -133,7 +151,7 @@ final class AppState {
     /// Starts a past prompt again in a fresh chat.
     func runAgain(_ prompt: String) async {
         await newChat()
-        send(prompt)
+        start(prompt)
     }
 
     func newChat() async {
@@ -206,7 +224,7 @@ final class AppState {
         if let id = d.string(forKey: "evalTaskId") { return await EvalRecorder(id: id, app: self).run(prompt) }
         if permissions.mode != .auto { permissions.autoApproveHost = "127.0.0.1" }
         await newChat()
-        send(prompt)
+        start(prompt)
         await loop.finished()
         let u = loop.chat.usage
         let result: JSONValue = [
