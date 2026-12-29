@@ -289,6 +289,8 @@ final class AppState {
         guard let id = args["evalTaskId"] as? String, let prompt = args["e2ePrompt"] as? String else { return }
         Self.applyLimits()
         permissions.mode = PermissionMode(rawValue: args["permissionMode"] as? String ?? "") ?? .ask
+        // Read once at launch otherwise, so a task that comes later would not get the tool.
+        settings.allowJavaScript = UserDefaults.standard.bool(forKey: "allowJavaScript") && args["allowJavaScript"] != nil
         evalRunning = true
         Task {
             await EvalRecorder(id: id, app: self).run(prompt)
