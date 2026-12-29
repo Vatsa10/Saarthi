@@ -190,6 +190,11 @@ final class AgentLoop {
         try Task.checkCancellation()
     }
 
+    private func fail(_ f: Fault) {
+        lastError = f.message
+        note(f.text)
+    }
+
     private func note(_ s: String) { chat.items.append(ChatItem(kind: .note, text: s)) }
 
     // MARK: - Loop
@@ -213,11 +218,9 @@ final class AgentLoop {
             chat.conversation.closePending(reason: "Stopped by the user.")
             note("Stopped")
         } catch {
-            let e = error as? APIError
             chat.conversation.closePending(reason: "The task ended because of an error.")
-            lastError = e?.message ?? error.localizedDescription
-            note(lastError!)
-            if e == .keyRejected { onKeyRejected() }
+            fail(Fault(error))
+            if error as? APIError == .keyRejected { onKeyRejected() }
         }
     }
 
@@ -247,8 +250,7 @@ final class AgentLoop {
                         await onEvent(.tool(step: steps, call: call, result: r, seconds: Date().timeIntervalSince(began)))
                         if verdict == .stop {
                             chat.conversation.closePending(done: done, reason: "Not run.")
-                            lastError = "Stopped: the same action gave the same result 6 times in a row (\(ToolLabel.text(call, r)))."
-                            note(lastError!)
+                            fail(.repeating(ToolLabel.text(call, r)))
                             return .failed
                         }
                     }
@@ -288,8 +290,7 @@ final class AgentLoop {
             }
 
             if let max = config.maxSteps, steps >= max {
-                lastError = "Step limit of \(max) reached"
-                note(lastError!)
+                fail(.stepLimit(max))
                 return .failed
             }
 
@@ -342,14 +343,12 @@ final class AgentLoop {
                 cutOffs += 1
                 chat.conversation.closePending(reason: "Not run: your reply was cut off.")
                 guard cutOffs <= 2 else {
-                    lastError = "The reply was too long and was cut off."
-                    note(lastError!)
+                    fail(.cutOff)
                     return .failed
                 }
                 chat.conversation.appendUserText("Your reply was cut off. Continue.")
             case "refusal":
-                lastError = "Saarthi declined this request."
-                note(lastError!)
+                fail(.declined)
                 return .failed
             case "model_context_window_exceeded":
                 chat.conversation.closePending(reason: "Not run: the conversation was too long.")

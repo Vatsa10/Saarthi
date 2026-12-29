@@ -314,4 +314,23 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertNotNil(loop.lastError)
         assertValid()
     }
+
+    func testEveryFaultIsDocumented() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "TROUBLESHOOTING", withExtension: "md"))
+        let doc = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertEqual(Set(Fault.all.map(\.code)).count, Fault.all.count, "codes are unique")
+        for f in Fault.all {
+            XCTAssertTrue(doc.contains("## \(f.label)\n"), "\(f.label) has no section")
+            XCTAssertFalse(f.steps.isEmpty, f.label)
+        }
+        XCTAssertEqual(doc.components(separatedBy: "\n## SA-").count - 1, Fault.all.count, "a section without a fault")
+    }
+
+    func testFailureShowsItsCodeAndSteps() async {
+        make(.ask, [.init(status: 400, body: #"{"error":{"type":"invalid_request_error","message":"no credit"}}"#)])
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(loop.lastError, "no credit")
+        XCTAssertTrue(loop.chat.items.last!.text.hasPrefix("no credit (SA-22)\n1. "), loop.chat.items.last!.text)
+    }
 }

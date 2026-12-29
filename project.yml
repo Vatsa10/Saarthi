@@ -35,6 +35,8 @@ targets:
       - path: fixtures
         type: folder
         buildPhase: resources
+      - path: docs/TROUBLESHOOTING.md
+        buildPhase: resources
     dependencies:
       - target: Saarthi
     settings:
