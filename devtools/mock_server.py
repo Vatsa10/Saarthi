@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         if not path.startswith(folder + os.sep) or not os.path.isfile(path):
             return self.reply(404, "text/plain", b"not found")
         with open(path, "rb") as f:
-            self.reply(200, "text/html; charset=utf-8", f.read())
+            self.reply(200, "application/pdf" if path.endswith(".pdf") else "text/html; charset=utf-8", f.read())
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))

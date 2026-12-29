@@ -387,6 +387,13 @@ def main():
     unknown = [i for i in ids if i not in tasks]
     if unknown:
         sys.exit("unknown tasks: " + ", ".join(unknown))
+    for host in {re.match(r"https?://[^/]+/", tasks[i]["start_url"] or "x").group(0) for i in ids if re.match(r"http://127", tasks[i].get("start_url") or "")}:
+        try:
+            urllib.request.urlopen(host, timeout=5).close()
+        except urllib.error.HTTPError:
+            pass  # it answers, that is enough
+        except OSError:
+            sys.exit("nothing answers on %s: start the page server first" % host)
     limit = min(budget["session_tokens"], budget.get("stop_and_report_tokens", budget["session_tokens"]))
     if "Booted" not in sh("xcrun", "simctl", "list", "devices", DEVICE).stdout:
         sh("xcrun", "simctl", "bootstatus", DEVICE, "-b")

@@ -13,6 +13,9 @@
   let nextRef = 1;
   let mutations = 0;
   let lastMutation = performance.now();
+  // When the last file or answer from a server came in.
+  let lastLoad = performance.now();
+  try { new PerformanceObserver(() => { lastLoad = performance.now(); }).observe({ type: 'resource' }); } catch (e) { /* the quiet time of the page still counts */ }
 
   // ---- Mutation tracking -------------------------------------------------
   const isOverlay = n => n.id === OVERLAY_ID;
@@ -1203,6 +1206,13 @@
     brief: json(brief),
     urlRisk: json(url => ({ ok: true, category: urlRisk(url) })),
     riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', token: token(r || null) }; }),
+    // Nothing came for this long, and nothing on the screen says that something is still loading.
+    idleMs: json(() => {
+      const signs = '[aria-busy="true"],[role="progressbar"],progress,[class*="spinner" i],[class*="loader" i],[class*="loading" i],[class*="skeleton" i],[class*="shimmer" i]';
+      const text = ((document.body || {}).innerText || '').trim();
+      const busy = text.length < 200 || /\b(loading|please wait|searching|fetching)\b/i.test(text.slice(0, 3000)) || Array.from(document.querySelectorAll(signs)).slice(0, 200).some(visible);
+      return { ok: true, ms: busy ? 0 : performance.now() - Math.max(lastMutation, lastLoad) };
+    }),
     // `chars` also counts text that is not drawn: only its changes matter.
     quietMs: json(() => ({ ok: true, ms: performance.now() - lastMutation, doc: docToken, web: /^http/.test(location.href), ready: document.readyState !== 'loading',
       chars: document.body ? document.body.textContent.length : 0 })),

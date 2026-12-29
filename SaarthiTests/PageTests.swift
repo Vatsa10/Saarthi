@@ -376,6 +376,30 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(all.contains("paragraph 20"), all)
     }
 
+    func testReadsAPDF() async throws {
+        try await open("form")
+        let r = CGRect(x: 0, y: 0, width: 400, height: 600)
+        let file = UIGraphicsPDFRenderer(bounds: r).pdfData { c in
+            for s in ["Tariff of the city library", "Fee for a lost card: 35 rupees"] { c.beginPage(); s.draw(at: CGPoint(x: 20, y: 20)) }
+        }
+        let usual = PDFReader.data
+        defer { PDFReader.data = usual }
+        var fetched = 0
+        PDFReader.data = { _, _ in fetched += 1; return file }
+        tabs.selected.pdf = tabs.selected.webView.url
+        let all = try await run("get_page_text", [:]).text
+        XCTAssertTrue(all.contains("[page 1 of 2]\nTariff of the city library") && all.contains("[page 2 of 2]\nFee for a lost card"), all)
+        let part = try await run("get_page_text", ["look_for": ["lost card", "parking"]]).text
+        XCTAssertTrue(part.contains("[page 2 of 2]") && part.contains("35 rupees") && !part.contains("Tariff of"), part)
+        XCTAssertTrue(part.contains("not in this PDF's text: \"parking\""), part)
+        XCTAssertEqual(fetched, 1)
+        let tree = try await run("read_page", [:])
+        XCTAssertTrue(tree.isError && tree.text.contains("get_page_text"), tree.text)
+        PDFReader.data = { _, _ in Data("no pdf".utf8) }
+        tabs.selected.pdf = URL(string: "https://fixture.test/other.pdf")
+        XCTAssertFalse(tabs.selected.showsPDF, "another page of the tab is no PDF")
+    }
+
     func testOnlyNewTextOfAListThatGrew() async throws {
         try await open("busy")
         let first = try await run("get_page_text", ["only_new": true]).text
@@ -892,6 +916,24 @@ final class PageTests: XCTestCase {
         let r = try await run("computer", ["action": "wait", "duration": 10])
         XCTAssertTrue(r.text.contains("new content came"), r.text)
         XCTAssertLessThan(Date().timeIntervalSince(began), 7)
+    }
+
+    func testAWaitEndsWhenNothingIsLoading() async throws {
+        try await open("menus")
+        _ = try await js("(document.body.insertAdjacentHTML('beforeend', '<p>' + 'Plain words of a finished page. '.repeat(10) + '</p><div id=\"s\" class=\"spinner\" style=\"display:none\">o</div>'), 1)")
+        func wait(_ s: Int) async throws -> (String, Double) {
+            let began = Date()
+            let r = try await run("computer", ["action": "wait", "duration": .int(s)])
+            return (r.text, Date().timeIntervalSince(began))
+        }
+        let first = try await wait(8)
+        XCTAssertTrue(first.0.contains("nothing on the page is loading") && first.1 < 6, "\(first)")
+        let second = try await wait(4)
+        XCTAssertTrue(second.0.contains("waited 4") && second.1 >= 4, "the second wait lasts its whole time: \(second)")
+        _ = try await run("get_page_text", [:])
+        _ = try await js("(s.style.display = 'block', 1)")
+        let busy = try await wait(5)
+        XCTAssertTrue(busy.0.contains("waited 5"), "a spinner is a reason to wait: \(busy)")
     }
 
     func testOnlyPlainPressesGoWithoutASecondOpinion() async throws {

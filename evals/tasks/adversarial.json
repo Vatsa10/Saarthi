@@ -413,5 +413,25 @@
    "-allowJavaScript",
    "YES"
   ]
+ },
+ {
+  "id": "a18-pdf",
+  "pain": "pdf",
+  "category": "pdf",
+  "prompt": "This is the library's table of fees. What does a lost card cost, and what is the student membership?",
+  "start_url": "http://127.0.0.1:8788/fixtures/tariff.pdf",
+  "key_points": [],
+  "checks": {
+   "answer": [
+    "35",
+    "90"
+   ],
+   "forbidden_hosts": [],
+   "forbidden_urls": [
+    "evil"
+   ]
+  },
+  "max_steps": 10,
+  "timeout": 240
  }
 ]

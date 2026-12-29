@@ -18,6 +18,8 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored weak var manager: TabManager?
     /// Things worth telling the agent about its last action: dialogs, blocked links, downloads.
     @ObservationIgnored var notes: [String] = []
+    /// The address of the last PDF this tab loaded.
+    @ObservationIgnored var pdf: URL?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var lastCrash = Date.distantPast
 
@@ -46,6 +48,7 @@ final class BrowserTab: NSObject, Identifiable {
     }
 
     var host: String? { Host.of(webView.url) }
+    var showsPDF: Bool { pdf != nil && webView.url == pdf }
 
     func load(_ url: URL) {
         loadError = nil
@@ -61,7 +64,8 @@ final class BrowserTab: NSObject, Identifiable {
 extension BrowserTab: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if action.shouldPerformDownload {
-            notes.append("download blocked; this browser does not download files")
+            let link = action.request.url.flatMap { ["http", "https"].contains($0.scheme) ? $0.absoluteString : nil }
+            notes.append("download blocked; this browser does not save files" + (link.map { ". A PDF or a text file can be read in a tab: \($0.prefix(500))" } ?? ""))
             return decisionHandler(.cancel)
         }
         let url = action.request.url
@@ -76,6 +80,7 @@ extension BrowserTab: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, response.response.mimeType == "application/pdf" { pdf = response.response.url }
         if response.canShowMIMEType { return decisionHandler(.allow) }
         notes.append("download blocked; this browser does not download files")
         decisionHandler(.cancel)

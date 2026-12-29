@@ -30,6 +30,10 @@ final class ToolExecutor: ToolRunning {
     private var opinions: [String: String] = [:]
     /// The check of the newest page, told to the model with its next look at that page.
     private var check: (tab: Int, task: Task<String?, Never>)?
+    /// The tab whose last wait ended because nothing was loading: the next one lasts its whole time.
+    private var waitedIdle: Int?
+    /// The text of the PDF read last: a second look at it needs no second download.
+    private var pdf: (url: URL, text: String)?
     private var pagesChecked: Set<String> = []
     /// Short present-tense line for the status bar.
     var onStatus: (String) -> Void = { _ in }
@@ -104,6 +108,7 @@ final class ToolExecutor: ToolRunning {
         moved = false
         focused = false
         still = false
+        if !PageTrust.looks(call) || call.name != "computer" { waitedIdle = nil }
         do {
             result.content = try await perform(call)
         } catch let e as ToolError {
@@ -210,6 +215,7 @@ final class ToolExecutor: ToolRunning {
         case "read_page":
             onStatus("Reading the page")
             try await site(tab.host, "read \(tab.host ?? "")")
+            if tab.showsPDF { throw ToolError(message: Self.isPDF) }
             var o: [String: Any] = ["filter": i["filter"]?.string ?? "interactive", "depth": i["depth"]?.int ?? 15, "maxChars": i["max_chars"]?.int ?? 20_000]
             if let r = i["ref_id"]?.string { o["refId"] = r }
             let v = try await checked(bridge.call("readPage", [o]))
@@ -218,11 +224,17 @@ final class ToolExecutor: ToolRunning {
         case "get_page_text":
             onStatus("Reading the page")
             try await site(tab.host, "read \(tab.host ?? "")")
+            if tab.showsPDF {
+                let text = try await pdfText(tab, i["max_chars"]?.int ?? 12_000, words(i))
+                markRead(tab)
+                return [.text("url: \(tab.webView.url?.absoluteString ?? "")\n\n" + text)]
+            }
             let v = try await checked(bridge.call("pageText", [i["max_chars"]?.int ?? 12_000, words(i), i["only_new"]?.bool == true]))
             markRead(tab)
             return [.text("title: \(v["title"]?.string ?? "")\nurl: \(v["url"]?.string ?? "")\n\n\(v["text"]?.string ?? "")")]
         case "find":
             guard let q = i["query"]?.string, !q.isEmpty else { throw ToolError(message: "query is required") }
+            if tab.showsPDF { throw ToolError(message: Self.isPDF) }
             onStatus("Looking for \(q)")
             try await site(tab.host, "read \(tab.host ?? "")")
             let r = try await find.find(q, bridge: bridge, retries: permissions.mode.retries)
@@ -455,14 +467,18 @@ final class ToolExecutor: ToolRunning {
     /// The page the tab shows now, to tell it from the next one.
     private func document(_ t: BrowserTab) async -> String { (try? await PageBridge(webView: t.webView).call("state"))?["doc"]?.string ?? "" }
 
-    /// Ends before the time when new text has come and the page is quiet again.
+    /// Ends before the time when new text has come and the page is quiet again, or, once, when nothing shows that anything will come.
     private func wait(_ t: BrowserTab, _ bridge: PageBridge, _ seconds: Double) async throws -> String {
         let began = Date(), before = told[t.id]
         while Date().timeIntervalSince(began) < seconds {
             try await pause(min(0.2, max(seconds - Date().timeIntervalSince(began), 0.01)))
-            guard let before, !t.webView.isLoading, let q = try? await bridge.call("quietMs") else { continue }
-            if abs((q["chars"]?.int ?? before) - before) >= 40, q["ms"]?.double ?? 0 >= 1200 {
+            guard !t.webView.isLoading, let q = try? await bridge.call("quietMs") else { continue }
+            if let before, abs((q["chars"]?.int ?? before) - before) >= 40, q["ms"]?.double ?? 0 >= 1200 {
                 return String(format: "waited %.1f seconds; new content came and the page is quiet", Date().timeIntervalSince(began))
+            }
+            if waitedIdle != t.id, Date().timeIntervalSince(began) > 0.5, let idle = try? await bridge.call("idleMs"), idle["ms"]?.double ?? 0 >= 2500 {
+                waitedIdle = t.id
+                return String(format: "waited %.1f seconds; nothing on the page is loading or changing. If you still expect something to come, wait once more", Date().timeIntervalSince(began))
             }
         }
         return "waited \(seconds) seconds"
@@ -580,7 +596,9 @@ final class ToolExecutor: ToolRunning {
             checkPage(t)
             if let c = check, c.tab == t.id { checks[t.id] = c.task; check = nil }
             var text = (lookFor.isEmpty ? ["tabId: \(t.id)"] : []) + [page(t)] + t.takeNotes()
-            if let v = try? await PageBridge(webView: t.webView).call("pageText", [maxChars, lookFor]), v["ok"]?.bool != false {
+            if t.showsPDF {
+                do { text.append(try await pdfText(t, maxChars, lookFor)); markRead(t) } catch let e as ToolError { text.append(e.message) }
+            } else if let v = try? await PageBridge(webView: t.webView).call("pageText", [maxChars, lookFor]), v["ok"]?.bool != false {
                 markRead(t)
                 text.append(v["text"]?.string ?? "")
             } else {
@@ -593,6 +611,25 @@ final class ToolExecutor: ToolRunning {
             if let flag = await checks[t.id]?.value { blocks.append(.text("<system-reminder>Tab \(t.id), \(t.host ?? "a page"): \(flag)</system-reminder>")) }
         }
         return blocks
+    }
+
+    private static let isPDF = "this tab shows a PDF; read it with get_page_text, and use look_for to find a part of a long one"
+
+    private func pdfText(_ t: BrowserTab, _ maxChars: Int, _ lookFor: [String]) async throws -> String {
+        guard let url = t.pdf else { return "" }
+        if pdf?.url != url {
+            do { pdf = (url, try await PDFReader.text(t.webView, url)) } catch let e as PDFReader.Failure { throw ToolError(message: e.message) }
+            try Task.checkCancellation()
+        }
+        let whole = pdf?.text ?? ""
+        var text = lookFor.isEmpty ? whole : PDFReader.passages(whole, lookFor)
+        if text.count > maxChars { text = "\(text.prefix(maxChars))\n(cut at \(maxChars) of \(text.count) characters; use look_for, or a larger max_chars)" }
+        // The check of every page cannot see into a PDF, so its text is checked here, once.
+        if let decisions, pagesChecked.insert("pdf \(url.absoluteString)").inserted,
+           let d = await decisions.decide(.page, context: "title: PDF\n\(whole.prefix(4400)) … \(whole.suffix(1100))"), d.choice == "injected_instructions", let flag = Self.flags[d.choice] {
+            text += "\n<system-reminder>\(flag)</system-reminder>"
+        }
+        return text
     }
 
     private func page(_ t: BrowserTab) -> String {
