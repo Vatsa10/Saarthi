@@ -187,6 +187,20 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertEqual(loop.chat.items.last?.text, "done")
     }
 
+    func testTheAnswerAtTheTokenCapComesFromTheNotes() async throws {
+        budget = 100
+        make(.auto, [SSE.message([SSE.tool("t1", "note_save", ["title": "Phones", "content": "Moto G67: 210 g, fails"])], stop: "tool_use", input: 150), end])
+        loop.send("go")
+        try await eventually("budget card") { self.permissions.card != nil }
+        permissions.answer(.deny)
+        await loop.finished()
+        let last = StubProtocol.requests[1]
+        XCTAssertEqual(last["tool_choice"], ["type": "none"])
+        XCTAssertTrue(last["messages"]!.array!.last!.text.contains("Moto G67: 210 g, fails"), last["messages"]!.array!.last!.text)
+        XCTAssertEqual(loop.chat.items.last?.text, "done")
+        assertValid()
+    }
+
     func testRejectedKeyEndsTheRunAndOpensSettings() async {
         make(.ask, [.init(status: 401, body: "{}")])
         var opened = false

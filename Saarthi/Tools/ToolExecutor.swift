@@ -218,7 +218,7 @@ final class ToolExecutor: ToolRunning {
         case "get_page_text":
             onStatus("Reading the page")
             try await site(tab.host, "read \(tab.host ?? "")")
-            let v = try await checked(bridge.call("pageText", [i["max_chars"]?.int ?? 12_000, words(i)]))
+            let v = try await checked(bridge.call("pageText", [i["max_chars"]?.int ?? 12_000, words(i), i["only_new"]?.bool == true]))
             markRead(tab)
             return [.text("title: \(v["title"]?.string ?? "")\nurl: \(v["url"]?.string ?? "")\n\n\(v["text"]?.string ?? "")")]
         case "find":

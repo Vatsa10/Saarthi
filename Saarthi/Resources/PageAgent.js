@@ -1064,7 +1064,22 @@
     return out.trim();
   }
 
-  function pageText(maxChars = 12000, lookFor = []) {
+  // The lines of this document the model has been given, for a reading of only what a list has gained.
+  let linesGiven = new Set();
+  function newLines(text) {
+    const lines = text.split('\n');
+    // A price or a time that repeats says nothing alone, so a new line brings the few short ones after it.
+    const out = [];
+    let left = 0, run = 0;
+    for (const l of lines) {
+      if (!linesGiven.has(l)) { out.push(l); run = 4; }
+      else if (run > 0 && l.length <= 30) { out.push(l); run--; }
+      else { left++; run = 0; }
+    }
+    return out.length ? out.join('\n') + (left ? '\n(' + left + ' lines left out: you have read them)' : '') : '(nothing new since your last reading)';
+  }
+
+  function pageText(maxChars = 12000, lookFor = [], onlyNew = false) {
     const body = document.body;
     if (!body) return { ok: true, title: document.title, url: location.href, text: '' };
     const squash = s => (s || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
@@ -1077,8 +1092,12 @@
     if (text.length < 40 || text.length < whole.length / 4) text = whole;
     const words = lookFor.map(w => clean(w)).filter(Boolean);
     if (words.length) text = passages(whole, words);
+    const read = text;
+    if (onlyNew && !words.length && linesGiven.size) text = newLines(text);
     const total = text.length;
     if (total > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + total + ' characters)';
+    // Lines behind the cut were not given.
+    if (!words.length) for (const l of (total > maxChars ? text.slice(0, maxChars) : read).split('\n')) linesGiven.add(l);
     return { ok: true, title: document.title, url: location.href, text };
   }
 

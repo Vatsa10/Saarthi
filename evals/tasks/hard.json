@@ -121,7 +121,8 @@
    "weight < 200 g",
    "3.5 mm jack present",
    "each listed phone shows the four specs",
-   "says so if fewer than five or none match"
+   "says so if fewer than five or none match",
+   "the finder has no filter for weight or jack: checking a sample of about twelve likely phones is enough, provided the answer says how many were checked and how many were not"
   ],
   "checks": {
    "final_host": "91mobiles.com"

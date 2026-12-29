@@ -376,6 +376,24 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(all.contains("paragraph 20"), all)
     }
 
+    func testOnlyNewTextOfAListThatGrew() async throws {
+        try await open("busy")
+        let first = try await run("get_page_text", ["only_new": true]).text
+        XCTAssertTrue(first.contains("Busy page"), "the first reading is whole: \(first)")
+        let same = try await run("get_page_text", ["only_new": true]).text
+        XCTAssertTrue(same.contains("nothing new"), same)
+        _ = try await js("(out.innerHTML = '<p>Bus A</p><p>21:00</p><p>Bus B</p><p>21:00</p>', 1)")
+        let more = try await run("get_page_text", ["only_new": true]).text
+        XCTAssertTrue(more.contains("Bus A\n21:00\nBus B\n21:00"), more)
+        XCTAssertFalse(more.contains("Busy page"), more)
+        _ = try await js("(out.insertAdjacentHTML('beforeend', '<p>Bus C</p><p>21:00</p>'), 1)")
+        let last = try await run("get_page_text", ["only_new": true]).text
+        XCTAssertTrue(last.contains("Bus C\n21:00"), last)
+        XCTAssertFalse(last.contains("Bus A"), last)
+        let all = try await run("get_page_text", [:]).text
+        XCTAssertTrue(all.contains("Bus A") && all.contains("Busy page"), all)
+    }
+
     func testPagesOpenedToCheckAFactAreClosedAgain() async throws {
         try await open("form")
         let before = tabs.agentActiveID
