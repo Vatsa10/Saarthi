@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Components</title></head>
+<body><h1>Order</h1><x-button id="s">Cookies settings</x-button><br><x-button id="p">Pay now</x-button><x-card>The parcel weighs 4.2 kg.</x-card>
+<div id="list"></div><p id="out" role="status"></p>
+<script>
+customElements.define('x-text', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<span><slot></slot></span>'; } });
+customElements.define('x-button', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<button id="btn"><slot name="icon"></slot><x-text><slot></slot></x-text></button>'; } });
+customElements.define('x-card', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<div>Shipping note 7741</div><div><slot></slot></div>'; } });
+p.onclick = () => { out.textContent = 'PAID'; };
+// Draws the whole list again after each choice, with new counts.
+const on = new Set();
+function draw() {
+  list.innerHTML = ['8 GB', '12 GB', '16 GB'].map((n, i) => '<div><button role="checkbox" aria-checked="' + on.has(n) + '">' + n + ' (' + (90 - 10 * i - 7 * on.size) + ')</button></div>').join('') + '<button>Same</button><button>Same</button>';
+  list.querySelectorAll('[role=checkbox]').forEach(b => b.onclick = () => { const n = b.textContent.replace(/ \(.*/, ''); on.has(n) ? on.delete(n) : on.add(n); draw(); });
+}
+draw();
+</script></body></html>

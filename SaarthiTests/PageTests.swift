@@ -683,4 +683,76 @@ final class PageTests: XCTestCase {
         XCTAssertTrue(r[0].text.contains("nothing visible changed"), r[0].text)
         XCTAssertFalse(r[1].isError, r[1].text)
     }
+
+    func testPageScriptRunsInThePage() async throws {
+        try await open("script")
+        executor.javascriptEnabled = { true }
+        permissions.scriptedAnswers = [.approve]
+        func js(_ code: String) async throws -> ToolResult { try await run("javascript_tool", ["code": .string(code)]) }
+        func says(_ code: String, _ want: String, line: UInt = #line) async throws {
+            let r = try await js(code)
+            XCTAssertTrue(!r.isError && r.text.hasPrefix(want), code + " -> " + r.text, line: line)
+        }
+        try await says("total()", "44")
+        try await says("stock.map(s => s.item);", #"["Kettle","Lamp","Rug"]"#)
+        try await says("const low = stock.filter(s => s.left < 10); return low[0].item", #""Lamp""#)
+        try await says("await new Promise(r => setTimeout(() => r(document.title), 50))", #""Script""#)
+        try await says("document.body.append('added')", "undefined")
+        let bad = try await js("nothing.here")
+        XCTAssertTrue(bad.isError && bad.text.contains("nothing"), bad.text)
+        permissions.scriptedAnswers = [.deny]
+        let no = try await js("document.body.append('REFUSED')")
+        XCTAssertTrue(no.isError)
+        let page = try await run("get_page_text", [:]).text
+        XCTAssertTrue(page.contains("added") && !page.contains("REFUSED"), page)
+    }
+
+    func testAlwaysDoesNotCoverPrivateScripts() {
+        for s in ["document.cookie", "localStorage.getItem('a')", "document.querySelector('button').click()", "fetch('/x')", "f.submit()", "i.value = 'x'", "window['coo' + atob('a2ll')]"] {
+            XCTAssertTrue(PermissionManager.touchesPrivate(s), s)
+        }
+        for s in ["total()", "stock.map(s => s.item)", "[...document.querySelectorAll('tr')].map(r => r.textContent)", "a.value === 'x'"] {
+            XCTAssertFalse(PermissionManager.touchesPrivate(s), s)
+        }
+    }
+
+    func testWebComponentsAreReadAndJudged() async throws {
+        try await open("components")
+        permissions.scriptedAnswers = [.deny]
+        let t = try await run("read_page", ["filter": "all"]).text
+        XCTAssertTrue(t.contains(#"button "Cookies settings""#), t)
+        let pay = try await run("computer", ["action": "left_click", "ref": .string(try ref(#"button "Pay now""#, t))])
+        XCTAssertTrue(pay.isError && pay.text.contains("denied"), "the rules must see a slotted label: " + pay.text)
+        let page = try await run("get_page_text", [:]).text
+        XCTAssertTrue(page.contains("Shipping note 7741") && page.contains("4.2 kg") && page.contains("Pay now"), page)
+        XCTAssertFalse(page.contains("PAID"), page)
+    }
+
+    func testARedrawnListKeepsItsRefs() async throws {
+        try await open("components")
+        let t = try await run("read_page", ["filter": "all"]).text
+        func tick(_ s: String) throws -> (String, JSONValue) { ("computer", ["action": "left_click", "ref": .string(try ref(s, t))]) }
+        let same = try ref(#"button "Same""#, t)
+        let r = try await reply([tick("12 GB"), tick("16 GB"), ("read_page", ["filter": "all"]), ("computer", ["action": "left_click", "ref": .string(same)])])
+        XCTAssertFalse(r[0].isError || r[1].isError, r[0].text + r[1].text)
+        XCTAssertTrue(r[2].text.range(of: #""12 GB \(\d+\)" \[ref_\d+\] checked"#, options: .regularExpression) != nil, r[2].text)
+        XCTAssertTrue(r[2].text.range(of: #""16 GB \(\d+\)" \[ref_\d+\] checked"#, options: .regularExpression) != nil, r[2].text)
+        XCTAssertTrue(r[3].isError, "two controls are alike, so the ref must not guess: " + r[3].text)
+    }
+
+    func testDragMovesGalleries() async throws {
+        try await open("gestures")
+        let t = try await run("read_page", ["filter": "all"]).text
+        let touched = try await run("computer", ["action": "drag", "ref": .string(try ref("Swipe area", t)), "to_ref": .string(try ref("\"Side\"", t))])
+        let page = try await run("get_page_text", [:]).text
+        XCTAssertTrue(page.contains("Swiped right"), touched.text + page)
+        _ = try await run("computer", ["action": "scroll_to", "ref": .string(try ref("Photo 1", t))])
+        let shot = try await run("computer", ["action": "screenshot"])
+        XCTAssertFalse(shot.isError)
+        let at = try await bridge.call("describe", [try ref("Photo 1", t)])
+        let view = try await bridge.call("viewport")
+        let k = PageBridge.shotWidth / (view["width"]?.double ?? 1), x = (at["x"]?.double ?? 0) * k, y = (at["y"]?.double ?? 0) * k
+        let r = try await run("computer", ["action": "drag", "coordinate": [.double(x + 100), .double(y)], "to_coordinate": [.double(x - 100), .double(y)]])
+        XCTAssertTrue(r.text.contains("the strip scrolled to"), r.text)
+    }
 }

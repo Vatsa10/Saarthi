@@ -254,6 +254,13 @@ final class AgentLoop {
     /// Returns how the run ended.
     private func loop() async throws -> TaskRun.Status {
         var sinceCheckIn = 0, cutOffs = 0, hardCompacted = false, thinkingDropped = false, guardUsed = false, warned = false, emptyReplies = 0
+        /// Set for the last reply of a run that reached a limit: it may use no tool, and the run ends with this status.
+        var closing: TaskRun.Status?
+        func close(_ status: TaskRun.Status, _ why: String) {
+            closing = status
+            note(why)
+            chat.conversation.appendUserText("<system-reminder>\(why). No more tools can run. Give the user the best final answer now from what you have seen and noted. Say which parts are missing or not checked. Do not guess.</system-reminder>")
+        }
         var budgetEnd = config.tokenBudget()
         var repeats = LoopGuard()
 
@@ -297,21 +304,21 @@ final class AgentLoop {
             }
 
             // Check-ins before spending more.
-            if let limit = permissions.mode.stepLimit, sinceCheckIn >= limit {
+            if closing == nil, let limit = permissions.mode.stepLimit, sinceCheckIn >= limit {
                 status = "Waiting for you"
                 guard await permissions.checkIn(title: "\(limit) steps done", message: "Saarthi is still working on this task. Continue?") else {
                     try Task.checkCancellation()
-                    note("Stopped after \(steps) steps")
-                    return .stopped
+                    close(.stopped, "Stopped after \(steps) steps")
+                    continue
                 }
                 sinceCheckIn = 0
             }
-            if budgetEnd > 0, taskTokens >= budgetEnd {
+            if closing == nil, budgetEnd > 0, taskTokens >= budgetEnd {
                 status = "Waiting for you"
                 guard await permissions.checkIn(title: "Token budget reached", message: "This task has used \(taskTokens.formatted()) tokens. Continue with another \(config.tokenBudget().formatted())?") else {
                     try Task.checkCancellation()
-                    note("Stopped at the token budget")
-                    return .stopped
+                    close(.stopped, "Stopped at the token budget")
+                    continue
                 }
                 budgetEnd = taskTokens + max(config.tokenBudget(), 1)
                 warned = false
@@ -321,6 +328,8 @@ final class AgentLoop {
                 fail(.stepLimit(max))
                 return .failed
             }
+            // The last step of a limited run is the answer, not one more action.
+            if closing == nil, let max = config.maxSteps(), max > 1, steps == max - 1 { close(.done, "The step limit of \(max) is reached") }
 
             status = "Thinking"
             steps += 1
@@ -330,7 +339,7 @@ final class AgentLoop {
             let second = config.fallback(), standIn = second != nil && Date() < fallbackUntil
             do {
                 response = try await client.stream(
-                    RequestBuilder.body(model: standIn ? second! : config.model(), system: chat.system, tools: ToolCatalog.tools(javascript: chat.javascript), messages: chat.conversation.messages),
+                    RequestBuilder.body(model: standIn ? second! : config.model(), system: chat.system, tools: ToolCatalog.tools(javascript: chat.javascript), messages: chat.conversation.messages, answerOnly: closing != nil),
                     retries: permissions.mode.retries, overloadRetries: standIn || second == nil ? nil : 1, beforeAttempt: waitUntilForeground) { self.streaming = $0 }
             } catch APIError.overloaded(_, let seconds) where second != nil && !standIn {
                 // Nothing of this step has run: tools start only after a whole reply.
@@ -390,6 +399,7 @@ final class AgentLoop {
                 // end_turn, stop_sequence, or a reason this build does not know.
                 chat.conversation.closePending(reason: "Not run.")
                 let open = chat.todo.filter { $0.status == .pending || $0.status == .inProgress }
+                if let closing { return closing }
                 // Once per run, so it cannot loop.
                 guard !guardUsed else { return .done }
                 if open.isEmpty {

@@ -59,8 +59,8 @@ enum ToolCatalog {
             tool("notes_read", "Read back all saved notes.", [:], tab: false)
         ]
         if javascript {
-            t.append(tool("javascript_tool", "Run JavaScript in the page and return the JSON-serialised value of its return statement. The user approves the code first.",
-                          ["code": string("Function body; use return to give back a value.")], required: ["code"]))
+            t.append(tool("javascript_tool", "Run JavaScript in the page, with access to its DOM, variables and functions, and get the value back as JSON. Give one expression, or statements with return; await works; it must end in 10 seconds. The user approves the code first, so use it only for what the other tools cannot read or do. Never read cookies, storage or passwords with it.",
+                          ["code": string("The code.")], required: ["code"]))
         }
         return t
     }

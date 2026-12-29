@@ -1,4 +1,5 @@
 import UIKit
+import JavaScriptCore
 import WebKit
 
 /// Calls PageAgent.js in its private world and takes screenshots.
@@ -15,9 +16,18 @@ struct PageBridge {
         return v
     }
 
+    /// True when the code is one expression. This only parses it: it is never called, and there is no page here.
+    static func isExpression(_ code: String) -> Bool {
+        guard let c = JSContext() else { return false }
+        c.evaluateScript("(async () => (\(code)\n))")
+        return c.exception == nil
+    }
+
     /// `javascript_tool` only: runs in the page's own world.
     func pageScript(_ code: String) async throws -> String {
-        let r = try await run("const v = await (async () => { \(code)\n })(); return v === undefined ? 'undefined' : (JSON.stringify(v) ?? String(v));", [:], world: .page)
+        let trimmed = code.trimmingCharacters(in: CharacterSet(charactersIn: "; \n\t"))
+        let body = Self.isExpression(trimmed) ? "return (\(trimmed)\n)" : code
+        let r = try await run("const v = await (async () => { \(body)\n })(); return v === undefined ? 'undefined' : (JSON.stringify(v) ?? String(v));", [:], world: .page)
         return String((r as? String ?? "undefined").prefix(8000))
     }
 

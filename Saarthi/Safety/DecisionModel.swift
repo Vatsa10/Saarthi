@@ -21,7 +21,7 @@ struct Question {
     A browser assistant is about to press one control on a web page for the user. Decide what pressing it does at once, in any language. \
     purchase: pays, orders, books, subscribes or donates, or is the last step before money moves. send: sends, posts, publishes or submits something the user wrote. \
     delete: deletes, removes, cancels or closes something for good. account: changes sign-in, password, security or consent to terms. \
-    none: everything else, such as opening, searching, filtering, sorting, choosing, paging, closing, sharing menus, adding to a cart, refusing or limiting cookies, or links to read about payments or deletion. \
+    none: everything else, such as opening, searching, filtering, sorting, choosing, paging, closing, sharing menus, adding to a cart, any choice in a cookie or tracking dialog (switching a kind of cookie, saving the choices, refusing, accepting, closing), or links to read about payments or deletion. \
     An icon without a label beside a total to pay is purchase; beside a written message it is send; a bin or trash icon is delete.
     """, options: ["purchase", "send", "delete", "account", "none"], twice: true)
 

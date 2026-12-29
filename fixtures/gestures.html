@@ -8,6 +8,8 @@
 <ul><li class="box" id="card" draggable="true" role="button">Card one</li></ul><div class="box" id="bin" role="button">Done list</div>
 <div id="pay"><span class="box" id="slide" role="button">&#8594;</span> <span class="box" id="end" role="button">end</span> Slide to pay</div>
 <div id="check"><span class="box" id="piece" role="button">Piece</span> <span class="box" id="slot" role="button">Slot</span> Drag to verify you are human</div>
+<div id="strip" style="width:200px;overflow-x:auto;white-space:nowrap"><span class="box" role="button" id="s1" style="width:180px">Photo 1</span><span class="box" role="button" style="width:180px">Photo 2</span><span class="box" role="button" style="width:180px">Photo 3</span></div>
+<div class="box" id="swipe" role="button">Swipe area</div> <div class="box" id="side" role="button">Side</div>
 <input aria-label="Password" type="password">
 <p id="out" role="status">Nothing yet</p>
 <script>
@@ -23,6 +25,7 @@ document.addEventListener('mousemove', () => { moves++; });
 card.ondragstart = e => e.dataTransfer.setData('text/plain', 'card');
 bin.ondragover = e => e.preventDefault();
 bin.ondrop = e => say('Dropped ' + e.dataTransfer.getData('text/plain'));
+swipe.addEventListener('touchstart', e => { swipe.x = e.touches[0].clientX; }); swipe.addEventListener('touchend', e => { say('Swiped ' + (e.changedTouches[0].clientX > swipe.x ? 'right' : 'left')); });
 const down = new Set(); let best = '';
 addEventListener('keydown', e => { down.add(e.key); if (e.ctrlKey && e.shiftKey && e.key === 'K') say('Combo ' + e.code + ' ' + down.size); });
 addEventListener('keyup', e => down.delete(e.key));

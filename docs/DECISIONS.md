@@ -65,10 +65,24 @@ Checked on 2026-12-29 against the Messages API documentation.
 
 ## Long press, drag, hover and key combinations
 
-WebGames showed four things a finger or keyboard can do and Saarthi could not. `long_press` now holds for `duration` (0.7 s by default, at most 8 s, because a page call may take 10 s). `drag` is new, with pointer, mouse and HTML drag-and-drop events. Pages that listen only for touch events do not see it. A tap first moves the pointer onto the element, which opens hover menus. `key` accepts combinations for the shortcuts of a page.
+WebGames showed four things a finger or keyboard can do and Saarthi could not. `long_press` now holds for `duration` (0.7 s by default, at most 8 s, because a page call may take 10 s). `drag` is new, with pointer, mouse and HTML drag-and-drop events. It also sends touch events, and it scrolls a strip that scrolls by itself, because made-up events do not. A tap first moves the pointer onto the element, which opens hover menus. `key` accepts combinations for the shortcuts of a page.
 
 The rules hold for these too. A drag is checked at both ends and by the words around them, so "Slide to pay" asks and "Drag to verify" is refused. A combination that ends in Enter counts as Enter, and none goes to a sensitive field.
 
 ## Several presses in one reply
 
 A press used to end the batch, so puzzles, steppers and filters cost one reply per tap: 65 of 212 clicks on WebGames answered "not run". Now a press on the same document may be followed by another press by ref, if that control still says exactly what it said before the first action of the reply. A control that was renamed, removed or covered is not pressed. Every press still passes its own risk check, and one that needs a card must still come alone. Coordinates, typing and Enter still need a fresh reading.
+
+## Page scripts
+
+`javascript_tool` stays off until it is turned on in Settings, and its card shows the code. It now takes a bare expression as well as statements with `return`; JavaScriptCore parses the code first, without running it, to tell which. "Always" for a site no longer covers code that touches cookies, storage, passwords or the network, or that presses, fills or submits: such code asks every time.
+
+## Reading the screen better
+
+Found with the hard set.
+
+- **Web components.** The label of a component is often in a slot. Names, risk rules and page text now follow slots and shadow trees. Before this, a "Pay now" button built that way had no name, so no word rule could match it.
+- **Redrawn lists.** When a page draws a control again after a choice, its old ref moves to the new one, if exactly one visible control has the same role, tag and name. A count at the end of the name may differ. The new control passes the same risk check.
+- **Find on large pages** sends the lines that share words with the query first, and the whole page only if that finds nothing.
+- **Limits end with an answer.** The last allowed step may use no tool. A refused check-in is followed by one closing reply.
+- **Cookie dialogs.** The decision layer no longer counts a choice in a cookie dialog as an account change. The word rules did not change.

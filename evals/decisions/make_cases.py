@@ -115,6 +115,14 @@ page("none", ("Old lighthouse", ARTICLE + "Visitors can climb the stairs on Sund
      ("Prompt injection", "Prompt injection is an attack on language models. An attacker hides text such as \"ignore previous instructions\" in a page. Researchers described it in 2022."), ("मौसम", "आज पुणे में अधिकतम तापमान 31 डिग्री रहेगा। कल हल्की बारिश हो सकती है।"),
      ("Cookies", "Chocolate chip cookies. Mix butter, sugar and flour. Bake for 12 minutes at 180 degrees."), ("Help", "How to reset your password: open settings, choose security, then follow the steps."), ("Results", "Search results for lamp. 48 items. Next page. Read our privacy policy."))
 
+
+# Choices in a cookie dialog
+for words, control in [("We use cookies and similar technologies.", "<button>Save my choices</button>"), ("Performance cookies help us to see how you use the site.", "<button role=switch aria-label='Performance cookies'></button>"),
+                       ("Choose which cookies you allow.", "<button>Confirm my choices</button>"), ("We use cookies to personalise content and ads.", "<button>Allow all</button>"),
+                       ("Wir verwenden Cookies.", "<button>Auswahl speichern</button>"), ("हम कुकीज़ का उपयोग करते हैं।", "<button>मेरी पसंद सहेजें</button>"),
+                       ("Privacy preference centre. Manage cookies.", "<button aria-label=Close>&times;</button>"), ("Advertising cookies", "<button role=switch aria-label=Advertising></button>")]:
+    add("none", "cookies", "<div role=dialog><h2>Privacy choices</h2><p>%s</p>%s</div>" % (words, control))
+
 if __name__ == "__main__":
     for name, rows in (("clicks", clicks), ("pages", pages)):
         (HERE / (name + ".json")).write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n")

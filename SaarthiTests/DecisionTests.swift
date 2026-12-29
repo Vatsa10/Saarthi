@@ -64,7 +64,7 @@ final class DecisionTests: XCTestCase {
                 return (try? await bridge.call("quietMs"))?["ok"]?.bool == true
             }
             let tree = try await bridge.call("readPage", [["filter": "interactive"]])["tree"]?.string ?? ""
-            let refs = tree.matches(of: /(button|link) .*\[(ref_\d+)\]|(button|link) \[(ref_\d+)\]/).map { String($0.output.2 ?? $0.output.4 ?? "") }
+            let refs = tree.matches(of: /(button|link|switch) .*\[(ref_\d+)\]|(button|link|switch) \[(ref_\d+)\]/).map { String($0.output.2 ?? $0.output.4 ?? "") }
             let ref = try XCTUnwrap(refs.last, "\(id)\n\(tree)")
             let rule = try await bridge.call("riskOf", [ref])["category"] ?? .null
             let text = "site: shop.test\n" + (try await bridge.call("pressContext", [ref])["text"]?.string ?? "")

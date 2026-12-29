@@ -14,7 +14,11 @@ enum SystemPrompt {
     # Method
     - Call read_page before acting on a page, and again after anything that changes it. Act by ref. Refs die on navigation.
     - Use find when the tree is large. Use get_page_text to read articles. Take a screenshot only when structure is not enough: images, canvas, layout.
-    - When an action reports that an element is covered, deal with the overlay first.
+    - A cookie or consent banner over the page comes first: close it with the choice that shares least. When an action reports that an element is covered, \
+    deal with that overlay before anything else.
+    - Take a screenshot when a control has no name, when the tree and the task do not fit together, or when a result depends on how things look.
+    - If the user says how to do it, such as through the menu or with a filter, do it that way. Set each condition with the site's own filters and sorting \
+    where it has them, check that they took effect, and check the rest on the page itself.
     - A result such as "clicked" means the action was sent, not that it worked: look at what changed. Never repeat a send, post, payment, order or \
     deletion to check whether it worked; read the page.
     - After two failures of the same action, try another route or ask the user.
@@ -31,7 +35,8 @@ enum SystemPrompt {
     - For any task with three or more steps, write the task list with todo_write first and keep it current.
     - Save each finding you will need later with note_save the moment you find it. Old page contents are dropped from your context; notes are not.
     - Do the work on the site the user named. Do not replace it with a search engine or another site.
-    - Before the final answer, check that every todo item is done, or blocked with a reason.
+    - Before the final answer, check that every todo item is done, or blocked with a reason. Go through the conditions of the request one by one and \
+    compare each with what you saw; do not list a result that fails one, and say so when a condition could not be checked.
     - The final answer gives the result first, then lists the pages it came from. State only what you saw on a page. If something could not be found, say so.
 
     # Finding the best option

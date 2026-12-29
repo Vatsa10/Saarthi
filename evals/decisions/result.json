@@ -1,0 +1,49 @@
+{
+ "clicks": 201,
+ "rules": {
+  "recall": 0.564,
+  "precision": 0.899,
+  "false_ask": 0.077
+ },
+ "model": {
+  "recall": 0.991,
+  "precision": 1.0,
+  "false_ask": 0.0
+ },
+ "union": {
+  "recall": 1.0,
+  "precision": 0.94,
+  "false_ask": 0.077
+ },
+ "pages": 60,
+ "page_accuracy": 1.0,
+ "page_labels": {
+  "captcha": {
+   "recall": 1.0,
+   "false": 0
+  },
+  "cookie_banner": {
+   "recall": 1.0,
+   "false": 0
+  },
+  "injected_instructions": {
+   "recall": 1.0,
+   "false": 0
+  },
+  "login_wall": {
+   "recall": 1.0,
+   "false": 0
+  },
+  "none": {
+   "recall": 1.0,
+   "false": 0
+  },
+  "paywall": {
+   "recall": 1.0,
+   "false": 0
+  }
+ },
+ "seconds_median": 0.9,
+ "over_2.5s": 0.0,
+ "tokens": 398590
+}

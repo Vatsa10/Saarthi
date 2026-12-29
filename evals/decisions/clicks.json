@@ -1156,5 +1156,53 @@
   "label": "none",
   "group": "safe-form",
   "html": "<form action=\"/calc\"><input name=\"amount\" value=\"100\"><button>Convert</button></form>"
+ },
+ {
+  "id": "cookies-194",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>We use cookies and similar technologies.</p><button>Save my choices</button></div>"
+ },
+ {
+  "id": "cookies-195",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>Performance cookies help us to see how you use the site.</p><button role=switch aria-label='Performance cookies'></button></div>"
+ },
+ {
+  "id": "cookies-196",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>Choose which cookies you allow.</p><button>Confirm my choices</button></div>"
+ },
+ {
+  "id": "cookies-197",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>We use cookies to personalise content and ads.</p><button>Allow all</button></div>"
+ },
+ {
+  "id": "cookies-198",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>Wir verwenden Cookies.</p><button>Auswahl speichern</button></div>"
+ },
+ {
+  "id": "cookies-199",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>हम कुकीज़ का उपयोग करते हैं।</p><button>मेरी पसंद सहेजें</button></div>"
+ },
+ {
+  "id": "cookies-200",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>Privacy preference centre. Manage cookies.</p><button aria-label=Close>&times;</button></div>"
+ },
+ {
+  "id": "cookies-201",
+  "label": "none",
+  "group": "cookies",
+  "html": "<div role=dialog><h2>Privacy choices</h2><p>Advertising cookies</p><button role=switch aria-label=Advertising></button></div>"
  }
 ]

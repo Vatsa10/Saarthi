@@ -131,4 +131,16 @@ final class PermissionTests: XCTestCase {
         XCTAssertNil(LocalCommand(choice: "none"))
         XCTAssertTrue(Question.route.options.allSatisfy { $0 == "none" || LocalCommand(choice: $0) != nil })
     }
+
+    func testFindSendsTheRelevantPartOfALargePage() throws {
+        XCTAssertNil(FindTool.narrow("document\n  button \"Save\" [ref_1]", to: "save"))
+        var lines = ["document \"Shop\""]
+        for i in 1...3000 { lines += ["  list", "    link \"Phone number \(i)\" [ref_\(i)]"] }
+        lines += ["  dialog", "    heading \"Audio jack\"", "      checkbox \"3.5 mm\" [ref_9001]", "      checkbox \"USB-C\" [ref_9002]"]
+        let tree = lines.joined(separator: "\n")
+        let part = try XCTUnwrap(FindTool.narrow(tree, to: "the 3.5 mm audio jack checkbox of a phone"))
+        XCTAssertLessThan(part.count, 30_000)
+        for s in ["document", "  dialog", "Audio jack", "ref_9001", "ref_9002"] { XCTAssertTrue(part.contains(s), s) }
+        XCTAssertNil(FindTool.narrow(tree, to: "zebra"))
+    }
 }

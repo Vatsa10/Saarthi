@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Script</title></head>
+<body><h1>Stock list</h1><p>The table is drawn on a canvas. The page keeps its data in the variable <code>stock</code>.</p><canvas width="300" height="80"></canvas>
+<script>
+var stock = [{ item: 'Kettle', left: 14 }, { item: 'Lamp', left: 3 }, { item: 'Rug', left: 27 }];
+function total() { return stock.reduce((n, s) => n + s.left, 0); }
+</script></body></html>

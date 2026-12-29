@@ -166,7 +166,7 @@ enum APIError: Error, Equatable {
 }
 
 enum RequestBuilder {
-    static func body(model: String, system: String, tools: [JSONValue], messages: [Message]) -> JSONValue {
+    static func body(model: String, system: String, tools: [JSONValue], messages: [Message], answerOnly: Bool = false) -> JSONValue {
         let ephemeral: JSONValue = ["type": "ephemeral"]
         var tools = tools
         if !tools.isEmpty { tools[tools.count - 1]["cache_control"] = ephemeral }
@@ -180,7 +180,7 @@ enum RequestBuilder {
             "max_tokens": 8192,
             "stream": true,
             "system": [["type": "text", "text": .string(system), "cache_control": ephemeral]],
-            "tool_choice": ["type": "auto"],
+            "tool_choice": ["type": answerOnly ? "none" : "auto"],
             "tools": .array(tools),
             "messages": .array(out)
         ]

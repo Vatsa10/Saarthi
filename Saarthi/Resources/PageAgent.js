@@ -55,6 +55,12 @@
   const contains = (a, b) => !!closest(b, n => n === a);
   function frameDoc(el) { try { return el.contentDocument; } catch (e) { return null; } }
 
+  // What is drawn inside a node: a web component shows its shadow tree, and a slot shows what was put into it.
+  function drawn(n) {
+    if (n.nodeType === 1 && tagOf(n) === 'slot') { const given = n.assignedNodes(); if (given.length) return given; }
+    return (n.shadowRoot || n).childNodes;
+  }
+
   // ---- Classification ----------------------------------------------------
   const INTERACTIVE_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox',
     'menuitemradio', 'option', 'textbox', 'searchbox', 'combobox', 'slider', 'spinbutton', 'treeitem']);
@@ -111,7 +117,7 @@
     let out = '';
     (function walk(n) {
       if (out.length > 400) return;
-      for (const c of (n.shadowRoot || n).childNodes) {
+      for (const c of drawn(n)) {
         if (c.nodeType === 3) out += c.nodeValue;
         else if (c.nodeType === 1 && !/^(select|textarea|script|style|noscript|template)$/.test(tagOf(c))) {
           if (tagOf(c) === 'img') out += ' ' + (c.alt || '') + ' ';
@@ -190,13 +196,33 @@
   // ---- Refs --------------------------------------------------------------
   function refFor(el) {
     let r = refOf.get(el);
-    if (!r) { r = 'ref_' + nextRef++; refOf.set(el, r); refs.set(r, new WeakRef(el)); }
+    if (!r) {
+      r = 'ref_' + nextRef++;
+      refOf.set(el, r); refs.set(r, new WeakRef(el));
+      const words = plainName(el);
+      if (words) firstName.set(r, { tag: tagOf(el), role: roleOf(el), words });
+    }
     return r;
+  }
+  const firstName = new Map();     // "ref_N" -> what the control was when the model first saw it
+  // Without a count at the end: filters write "Black (12)" and change the number with each choice.
+  const plainName = el => (nameOf(el) || textOf(el)).replace(/\s*\(?\d[\d,.]*\+?\)?$/, '');
+  // Many pages redraw a list after each choice. The same control, drawn again, keeps its ref if there is exactly one like it.
+  function drawnAgain(ref) {
+    const was = firstName.get(ref);
+    if (!was) return null;
+    const same = [...document.querySelectorAll(was.tag)].filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && roleOf(el) === was.role && isInteractive(el) && plainName(el) === was.words;
+    });
+    if (same.length !== 1) return null;
+    refs.set(ref, new WeakRef(same[0]));
+    return same[0];
   }
   function byRef(ref) {
     const w = refs.get(String(ref));
     const el = w && w.deref();
-    return el && el.isConnected ? el : null;
+    return el && el.isConnected ? el : drawnAgain(String(ref));
   }
   const STALE = { ok: false, error: 'stale ref, call read_page again' };
   const HUMAN = { ok: false, error: 'this is a human check; ask the user to complete it' };
@@ -314,8 +340,7 @@
   // Returns [{ line, kids }]; an element with no role of its own hands back its children.
   function build(node, all, inControl) {
     const out = [];
-    const kids = node.nodeType === 1 && tagOf(node) === 'slot' && node.assignedNodes().length ? node.assignedNodes()
-      : (node.shadowRoot || node).childNodes;
+    const kids = drawn(node);
     if (node.shadowRoot) observe(node.shadowRoot);
     for (const c of kids) {
       if (c.nodeType === 3) {
@@ -777,6 +802,16 @@
     node.dispatchEvent(new PointerEvent('pointerdown', { ...at(node, p.x, p.y), ...finger }));
     node.dispatchEvent(new MouseEvent('mousedown', at(node, p.x, p.y)));
     const carried = source && dnd(source, 'dragstart', p.x, p.y);
+    // Galleries and sliders for phones often listen for touches alone.
+    const touch = (type, x, y) => {
+      try {
+        const o = frameOffset(node), t = new Touch({ identifier: 1, target: node, clientX: x - o.x, clientY: y - o.y, pageX: x - o.x + scrollX, pageY: y - o.y + scrollY });
+        const on = type === 'touchend' ? [] : [t];
+        node.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: on, targetTouches: on, changedTouches: [t] }));
+      } catch (e) { /* no touch events here */ }
+    };
+    const before = mutations;
+    if (!carried) touch('touchstart', p.x, p.y);
     let over = node;
     for (let i = 1; i <= 12; i++) {
       await sleep(20);
@@ -789,6 +824,7 @@
         // A touch pointer stays with the element where it went down.
         (node.isConnected ? node : hit).dispatchEvent(new PointerEvent('pointermove', { ...at(node, x, y), ...finger }));
         hit.dispatchEvent(new MouseEvent('mousemove', at(hit, x, y)));
+        touch('touchmove', x, y);
       }
       over = hit;
     }
@@ -796,6 +832,18 @@
     else {
       (node.isConnected ? node : over).dispatchEvent(new PointerEvent('pointerup', { ...at(node, q.x, q.y), ...finger, buttons: 0 }));
       over.dispatchEvent(new MouseEvent('mouseup', { ...at(over, q.x, q.y), buttons: 0 }));
+      touch('touchend', q.x, q.y);
+      await sleep(50);
+      // A finger also moves a strip that scrolls by itself, which made-up events do not. The page as a whole has its own action.
+      const strip = mutations === before && closest(node, n => n !== document.body && n !== document.documentElement &&
+        (n.scrollWidth > n.clientWidth + 4 && Math.abs(q.x - p.x) > Math.abs(q.y - p.y) || n.scrollHeight > n.clientHeight + 4 && Math.abs(q.y - p.y) >= Math.abs(q.x - p.x)) &&
+        /auto|scroll/.test(styleOf(n).overflowX + styleOf(n).overflowY));
+      if (strip) {
+        const x0 = strip.scrollLeft, y0 = strip.scrollTop;
+        strip.scrollBy({ left: p.x - q.x, top: p.y - q.y, behavior: 'smooth' });
+        await sleep(500);
+        if (strip.scrollLeft !== x0 || strip.scrollTop !== y0) about.scrolled = 'the strip scrolled to ' + Math.round(strip.scrollLeft) + ' of ' + (strip.scrollWidth - strip.clientWidth);
+      }
     }
     under = over;
     return { ok: true, ...about, to: nameOf(actionable(b)) || textOf(actionable(b)).slice(0, 60) };
@@ -896,13 +944,34 @@
     return { ok: true, moved: Math.round(at() - before), position: Math.round(at()), max: Math.max(0, Math.round(extent() - size)), grew: Math.max(0, Math.round(extent() - extentBefore)) };
   }
 
+  function drawnText(root) {
+    let out = '';
+    (function walk(n) {
+      if (out.length > 400000) return;
+      for (const c of drawn(n)) {
+        if (c.nodeType === 3) { out += c.nodeValue.replace(/\s+/g, ' '); continue; }
+        if (c.nodeType !== 1 || c.id === OVERLAY_ID || /^(script|style|noscript|template|select|textarea)$/.test(tagOf(c))) continue;
+        const s = styleOf(c);
+        if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) continue;
+        const doc = /^i?frame$/.test(tagOf(c)) && frameDoc(c);
+        const block = tagOf(c) === 'br' || !/^(inline|contents)/.test(s.display);
+        if (block) out += '\n';
+        if (doc && doc.body) walk(doc.body); else walk(c);
+        if (block) out += '\n';
+      }
+    })(root);
+    return out;
+  }
   function pageText(maxChars = 12000) {
     const body = document.body;
     if (!body) return { ok: true, title: document.title, url: location.href, text: '' };
     const squash = s => (s || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
-    let text = squash((document.querySelector('main, [role=main]') || document.querySelector('article') || {}).innerText);
+    // innerText leaves out what web components and frames draw themselves.
+    const deep = [...body.querySelectorAll('*')].some(n => n.shadowRoot) || (document.querySelector('iframe') && squash(body.innerText).length < 200);
+    const inner = n => !n ? '' : deep ? drawnText(n) : n.innerText;
+    let text = squash(inner(document.querySelector('main, [role=main]') || document.querySelector('article')));
     // The marked part can be a banner or one card of a list while the content is elsewhere.
-    const whole = squash(body.innerText);
+    const whole = squash(inner(body));
     if (text.length < 40 || text.length < whole.length / 4) text = whole;
     const total = text.length;
     if (total > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + total + ' characters)';
@@ -969,12 +1038,12 @@
   let said = new Map();
   function remember() {
     said = new Map();
-    for (const [r, w] of refs) { const el = w.deref(); if (el && el.isConnected) said.set(r, label(el)); }
+    for (const [r, w] of refs) { const el = w.deref(); if (el && el.isConnected) said.set(r, roleOf(el) + plainName(el)); }
     return { ok: true };
   }
   function sameControl(ref) {
     const el = byRef(ref);
-    return { ok: !!el && said.get(ref) === label(el) };
+    return { ok: !!el && said.get(ref) === roleOf(el) + plainName(el) };
   }
 
   Object.assign(NS, {

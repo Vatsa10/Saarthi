@@ -584,7 +584,7 @@ final class ToolExecutor: ToolRunning {
             try await flash(bridge, from)
             var r: JSONValue = .null
             let receipt = try await act(t, bridge, approved: token != nil || asked) { r = try await self.guarded(t, token) { try await bridge.call("drag", [from, to, $0]) } }
-            return [.text("dragged \"\(r["name"]?.string ?? "")\" to \"\(r["to"]?.string ?? "")\"; \(receipt)")]
+            return [.text("dragged \"\(r["name"]?.string ?? "")\" to \"\(r["to"]?.string ?? "")\"; \(r["scrolled"]?.string ?? receipt)")]
         case "type":
             guard let text = i["text"]?.string, !text.isEmpty else { throw ToolError(message: "type needs text") }
             onStatus("Typing")
