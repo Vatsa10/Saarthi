@@ -45,7 +45,10 @@ struct Risk: Equatable {
 
 /// Notices the same call giving the same result again and again.
 struct LoopGuard {
-    enum Verdict { case ok, warn, stop }
+    enum Verdict { case ok, warn, stop, fallback, stuck }
+    /// Actions in a row that changed nothing, and the last results, to notice going in circles.
+    private var idle = 0
+    private var trail: [String] = []
     private var last: String?
     private(set) var count = 0
 
@@ -54,7 +57,25 @@ struct LoopGuard {
         let key = [call.name, call.input.text, result.text, images, String(result.isError)].joined(separator: "\u{1}")
         count = key == last ? count + 1 : 1
         last = key
-        return count >= 6 ? .stop : count >= 3 ? .warn : .ok
+        if count >= 6 { return .stop }
+        if count >= 3 { return .warn }
+        trail = trail.suffix(11) + [key]
+        if call.name == "computer" || call.name == "form_input", !PageTrust.looks(call) {
+            let still = result.isError || result.text.contains("nothing visible changed") || result.text.contains("did not move")
+            idle = still ? idle + 1 : 0
+        }
+        // First one other route, then the user.
+        if idle == 4 || trail.filter({ $0 == key }).count == 4 { return .fallback }
+        if idle >= 8 || trail.filter({ $0 == key }).count >= 6 { idle = 0; trail = []; return .stuck }
+        return .ok
+    }
+    static func reminder(_ v: Verdict) -> String? {
+        switch v {
+        case .ok: return nil
+        case .warn, .stop: return reminder
+        case .fallback: return "<system-reminder>Your last actions changed nothing or went in a circle. Try one other route now: another element, the site's own search or menu, or the page's address.</system-reminder>"
+        case .stuck: return "<system-reminder>You are stuck: the other route did not help either. Stop acting. Tell the user what you tried, what you found so far and what you need from them, then end your turn.</system-reminder>"
+        }
     }
     static let reminder = "<system-reminder>You have made this same call several times and the result has not changed. You are repeating yourself. Try a different approach, or stop and tell the user what is blocking you.</system-reminder>"
 }

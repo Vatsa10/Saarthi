@@ -407,4 +407,20 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertNil(loop.interrupted)
         assertValid()
     }
+
+    func testStuckTriesOneOtherRouteThenAsks() {
+        var g = LoopGuard()
+        func press(_ i: Int, _ result: String) -> LoopGuard.Verdict {
+            g.record(ToolCall(id: "\(i)", name: "computer", input: ["action": "left_click", "ref": .string("ref_\(i)")]), ToolResult(id: "\(i)", content: [.text(result)], stub: ""))
+        }
+        XCTAssertEqual((1...8).map { press($0, "clicked; nothing visible changed") }, [.ok, .ok, .ok, .fallback, .ok, .ok, .ok, .stuck])
+        XCTAssertEqual(press(9, "clicked; URL changed"), .ok)
+        // Two pages, back and forth.
+        g = LoopGuard()
+        let circle = (1...12).map { press($0 % 2, $0 % 2 == 0 ? "clicked A; page content changed" : "clicked B; page content changed") }
+        XCTAssertEqual(circle.first { $0 != .ok }, .fallback)
+        XCTAssertTrue(circle.contains(.stuck))
+        XCTAssertNotNil(LoopGuard.reminder(.stuck))
+        XCTAssertNil(LoopGuard.reminder(.ok))
+    }
 }

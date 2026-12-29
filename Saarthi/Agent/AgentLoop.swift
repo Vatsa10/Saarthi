@@ -263,7 +263,7 @@ final class AgentLoop {
                         let began = Date()
                         var r = if let own = harness(call) { own } else { try await tools.run(call) }
                         let verdict = repeats.record(call, r)
-                        if verdict != .ok { r.content.append(.text(LoopGuard.reminder)) }
+                        if let hint = LoopGuard.reminder(verdict) { r.content.append(.text(hint)) }
                         done.append(r)
                         chat.items.append(ChatItem(kind: .tool, text: ToolLabel.text(call, r), failed: r.isError))
                         await onEvent(.tool(step: steps, call: call, result: r, seconds: Date().timeIntervalSince(began)))
