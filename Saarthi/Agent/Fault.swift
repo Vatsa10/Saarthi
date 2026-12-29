@@ -26,11 +26,19 @@ struct Fault: Equatable {
         Fault(code: 40, message: "Stopped: the same action gave the same result 6 times in a row (\(what)).", steps: ["Look at the page. It may need something only you can do.", "Say what to try next."])
     }
     static func stepLimit(_ n: Int) -> Fault { Fault(code: 41, message: "Step limit of \(n) reached", steps: ["Send “continue” to go on."]) }
+    // 50-59 Hands
+    static func handsApp(_ name: String) -> Fault { Fault(code: 50, message: "Stopped: \(name) is in front, and it is not on your list of apps for Hands. Nothing was touched there.", steps: ["Go back to the app you want.", "Send “continue”, or add the app under Settings, Hands."]) }
+    static let handsLocked = Fault(code: 51, message: "Stopped: the iPhone is locked.", steps: ["Unlock it.", "Send “continue”."])
+    static func handsAlert(_ title: String) -> Fault { Fault(code: 52, message: "Stopped: the system asks something\(title.isEmpty ? "" : " (“\(title)”)"). Saarthi never answers such questions.", steps: ["Answer it yourself.", "Send “continue”."]) }
+    static func handsRunner(_ m: String) -> Fault { Fault(code: 53, message: "Saarthi Hands does not answer. \(m)", steps: ["Connect the iPhone to your Mac and run tools/start-hands.sh. This is needed after every restart of the iPhone.", "Send “continue”."]) }
+    static func handsPairing(_ m: String) -> Fault { Fault(code: 54, message: m, steps: ["Open Settings, Hands, and pair again."]) }
+    static let handsAwake = Fault(code: 55, message: "Stopped: another app or a call took the microphone, which keeps Saarthi running in the background.", steps: ["End the call or the recording.", "Send “continue”."])
     static func unexpected(_ m: String) -> Fault { Fault(code: 49, message: m, steps: ["Send “continue” once.", "If it fails again, close and open the app."]) }
 
     init(code: Int, message: String, steps: [String]) { self.code = code; self.message = message; self.steps = steps }
 
     init(_ error: Error) {
+        if let s = error as? TaskStop { self = s.fault; return }
         guard let e = error as? APIError else { self = .unexpected(error.localizedDescription); return }
         switch e {
         case .keyRejected: self = .key
@@ -43,5 +51,5 @@ struct Fault: Equatable {
     }
 
     /// One of each, for the test that every code is documented.
-    static let all = [key, connection(""), busy(""), rejected(""), tooLong, staleThinking, cutOff, declined, repeating(""), stepLimit(0), unexpected("")]
+    static let all = [key, connection(""), busy(""), rejected(""), tooLong, staleThinking, cutOff, declined, repeating(""), stepLimit(0), handsApp(""), handsLocked, handsAlert(""), handsRunner(""), handsPairing(""), handsAwake, unexpected("")]
 }

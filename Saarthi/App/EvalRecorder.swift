@@ -46,7 +46,17 @@ final class EvalRecorder {
             see()
         }
         loop.onEvent = { [weak self] in await self?.record($0) }
-        app.start(prompt)
+        if d.bool(forKey: "evalHands") {
+            // The runner still has to approve the pairing, and iOS the notifications and the microphone.
+            app.settings.handsAccepted = true
+            if app.handsClient == nil, let problem = await app.pairHands() { write(["event": "note", "what": .string("pairing: \(problem)")]) }
+            await app.newChat(hands: true)
+            app.send(prompt)
+            for _ in 0..<40 where !loop.isActive { try? await Task.sleep(nanoseconds: 250_000_000) }
+            if !loop.isActive { write(["event": "note", "what": .string("did not start: \(loop.chat.items.last?.text ?? "")")]) }
+        } else {
+            app.start(prompt)
+        }
         await loop.finished()
         await finish()
     }

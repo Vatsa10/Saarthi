@@ -56,8 +56,46 @@ final class ScreenTests: XCTestCase {
         shot("settings-top")
         app.swipeUp()
         shot("settings-bottom")
+        app.swipeDown()
+        let ask = app.switches["Ask in notifications"].firstMatch
+        wait(ask)
+        if ask.value as? String == "0" { ask.switches.firstMatch.exists ? ask.switches.firstMatch.tap() : ask.tap() }
+        // iOS asks only the first time.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        let on = NSPredicate(format: "value == '1'")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: on, evaluatedWith: ask)], timeout: 5), .completed)
         app.buttons["Done"].tap()
         wait(app.buttons["Settings"])
+    }
+
+    /// The costs come first, then pairing and the list of apps. A payment app is refused by its name alone.
+    func testHands() throws {
+        try launch([], mode: "ask", ["-handsAccepted", "NO"])
+        app.buttons["Expand chat"].tap()
+        wait(app.buttons["New Hands chat"])
+        app.buttons["New Hands chat"].tap()
+        wait(text("This chat works in Safari and Chrome"))
+        shot("hands-chat-empty")
+        send("Open Safari")
+        wait(app.navigationBars["Hands"])
+        shot("hands-costs")
+        app.swipeUp()
+        wait(app.buttons["I understand, set up Hands"])
+        app.buttons["I understand, set up Hands"].tap()
+        wait(text("com.apple.mobilesafari"))
+        shot("hands-setup")
+        let name = app.textFields["Name of another app"]
+        if !name.isHittable { app.swipeUp() }
+        name.tap()
+        name.typeText("Paytm")
+        app.buttons["Find"].tap()
+        wait(text("Paytm can never be used with Hands."))
+        shot("hands-refused-app")
+        app.buttons["Done"].tap()
+        // The message was not taken, so it is still in the field.
+        wait(app.buttons["Send"])
+        app.buttons["New chat"].tap()
     }
 
     func testPlanSiteCardAndFinishedPanel() throws {

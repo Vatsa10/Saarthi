@@ -18,7 +18,7 @@ Use one simulator and no parallel testing: parallel clones have crashed SpringBo
 
 ## Map
 
-`App` wiring and settings · `Browser` tabs and web views · `Agent` API client, loop, context · `Tools` schemas, executor, JS bridge · `Safety` grants, cards, risk types, loop guard · `UI` SwiftUI · `Resources/PageAgent.js` page side. `evals/` live tasks, runner and loop state. Details in `docs/ARCHITECTURE.md`.
+`App` wiring and settings · `Browser` tabs and web views · `Agent` API client, loop, context · `Tools` schemas, executor, JS bridge · `Hands` the phone's own apps through the runner in `vendor/iCTRL` · `Safety` grants, cards, risk types, loop guard · `UI` SwiftUI · `Resources/PageAgent.js` page side. `evals/` live tasks, runner and loop state. Details in `docs/ARCHITECTURE.md`.
 
 ## Conventions
 
@@ -28,4 +28,6 @@ Use one simulator and no parallel testing: parallel clones have crashed SpringBo
 - Page functions return a JSON string `{ ok, error?, ... }`. Errors tell the model what to do next.
 - New `PageAgent.js` behaviour gets a test in `PageTests.swift` against a page in `fixtures/`.
 - Never print, commit or overwrite `secrets.env`.
+- `vendor/iCTRL` stays an unchanged copy; ported files in `Saarthi/Hands` keep their licence header.
+- Hands: every action starts with a fresh look, and no call to the runner is ever repeated.
 - No third-party packages.

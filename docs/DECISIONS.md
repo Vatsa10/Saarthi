@@ -92,3 +92,19 @@ Found with the hard set.
 - **find** names the words of the query that are nowhere on the page, so the model checks that condition another way instead of searching again.
 - **Eval recording** keeps 41,000 characters of a tool result, up from 16,000. The judge had called a correct answer unsupported because the row it came from was past the cut.
 - **d4-demoqa** now has its approval card answered with yes. The task orders the submit, and since the decision layer the app asks before it. The app's behaviour did not change for this.
+
+## Hands mode (FINAL.md, phase D)
+
+- **Started with the dev set at 26 of 28**, equal to the baseline on the same tasks: 24 on the first try, and 2 more after faults in the grading were fixed. Seven tasks were not run because of the limits per site.
+- **One look before every action.** stardive checks the app in front as part of its loop. Here each action reads the lock, the screen and system alerts again. This costs time on every step; the rule "before every action" allows nothing less.
+- **`tap` in place of `tap_points`.** stardive's quicker call skips the runner's own look for a system alert. A question that appears between our look and the touch can still receive it; nothing available closes that gap.
+- **The Home Screen and Saarthi itself** are not on the list, but a task starts and passes there. They are never read or touched; the only actions allowed are opening an app and going home.
+- **Saarthi can never be added to the list**, nor can the runner. Otherwise the agent could press its own Allow button.
+- **The App Store** is on the never-list as well, because it buys.
+- **The never-list errs toward blocking.** Words such as pay, bank, money or stock anywhere in a name or bundle id are enough.
+- **Typing is refused while any password field is on the screen**, not only when it has the focus, because the element list does not say which field has it.
+- **Typing goes only into a field that the agent tapped itself**, and a line break in the text becomes a space. Return has its own check.
+- **A tap where nothing is listed** asks the user, because there is no name to judge.
+- **Notifications and the microphone are required** before a Hands task starts: the first is where questions are asked, the second keeps the app alive.
+- **The key's name** (8 characters) is shown after pairing. For pairing on the same phone the runner shows no key to compare it with, so the app says to allow only a request one has just started.
+- **H3 was not completed.** The runner builds and starts in the simulator and answers on port 8200, but its app was closed from the app switcher twice during the test, so it was not started a third time. `devtools/hands-sim.sh` and `evals/run.py --suite hands` repeat it.

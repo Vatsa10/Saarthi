@@ -49,6 +49,7 @@ final class AgentLoop {
     @ObservationIgnored private let config: Config
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var background = false
+    @ObservationIgnored private var stopFault: Fault?
     @ObservationIgnored private var fallbackUntil = Date.distantPast
     @ObservationIgnored private var resumers: [CheckedContinuation<Void, Never>] = []
 
@@ -100,6 +101,7 @@ final class AgentLoop {
         taskTokens = run?.charged ?? 0
         steps = run?.steps ?? 0
         lastError = nil
+        stopFault = nil
         metrics = TaskMetrics()
         decisionTokens = 0
         state = background ? .paused : .running
@@ -157,8 +159,10 @@ final class AgentLoop {
         runs.save(r)
     }
 
-    func stop() {
+    /// `fault` says why when it was not the user who stopped it.
+    func stop(_ fault: Fault? = nil) {
         guard let task else { return }
+        stopFault = fault
         task.cancel()
         // A loop waiting for the app to return must wake up to notice.
         wake()
@@ -166,12 +170,13 @@ final class AgentLoop {
 
     func finished() async { await task?.value }
 
-    func newChat() async {
+    func newChat(hands: Bool = false) async {
         stop()
         await finished()
         permissions.beginChat()
         discardInterrupted()
         chat = Chat()
+        if hands { chat.hands = true; chat.system = HandsPrompt.text }
         run = nil
         taskTokens = 0
         steps = 0
@@ -243,7 +248,7 @@ final class AgentLoop {
         catch is CancellationError {
             end = .stopped
             chat.conversation.closePending(reason: "Stopped by the user.")
-            note("Stopped")
+            if let f = stopFault { fail(f) } else { note("Stopped") }
         } catch {
             chat.conversation.closePending(reason: "The task ended because of an error.")
             fail(Fault(error))
@@ -344,7 +349,7 @@ final class AgentLoop {
             let second = config.fallback(), standIn = second != nil && Date() < fallbackUntil
             do {
                 response = try await client.stream(
-                    RequestBuilder.body(model: standIn ? second! : config.model(), system: chat.system, tools: ToolCatalog.tools(javascript: chat.javascript), messages: chat.conversation.messages, answerOnly: closing != nil),
+                    RequestBuilder.body(model: standIn ? second! : config.model(), system: chat.system, tools: chat.hands ? ToolCatalog.hands : ToolCatalog.tools(javascript: chat.javascript), messages: chat.conversation.messages, answerOnly: closing != nil),
                     retries: permissions.mode.retries, overloadRetries: standIn || second == nil ? nil : 1, beforeAttempt: waitUntilForeground) { self.streaming = $0 }
             } catch APIError.overloaded(_, let seconds) where second != nil && !standIn {
                 // Nothing of this step has run: tools start only after a whole reply.
@@ -506,6 +511,13 @@ enum ToolLabel {
         case "open_pages": return "Opened \(i["urls"]?.array?.count ?? 0) pages"
         case "update_plan": return "Proposed a plan"
         case "javascript_tool": return "Ran JavaScript"
+        case "phone_look": return "Looked at the screen"
+        case "phone_tap": return first.isEmpty ? "Tapped" : "Tapped \(first)"
+        case "phone_type": return first.isEmpty ? "Typed" : "Typed in \(first)"
+        case "phone_swipe": return "Swiped \(i["direction"]?.string ?? "")"
+        case "phone_open_app": return "Opened \(i["name"]?.string ?? "an app")"
+        case "phone_home": return "Went to the Home Screen"
+        case "phone_wait": return "Waited"
         case "computer":
             switch i["action"]?.string {
             case "left_click", "double_click": return "Clicked \(first)"

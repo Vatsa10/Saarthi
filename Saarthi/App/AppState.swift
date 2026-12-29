@@ -11,6 +11,14 @@ final class AppState {
     let executor: ToolExecutor
 
     var showSettings = false
+    var showHands = false
+    let handsApps = HandsApps()
+    /// The runner on this iPhone; its key is in the Keychain.
+    private(set) var handsClient: RunnerClient?
+    /// Names the key without revealing it.
+    private(set) var handsFingerprint: String?
+    @ObservationIgnored private let hands: HandsExecutor
+    @ObservationIgnored private let presence = Presence()
     var confirmAuto = false
     @ObservationIgnored private let island = Island()
     @ObservationIgnored var decisions: DecisionModel?
@@ -56,20 +64,27 @@ final class AppState {
         executor.decisions = decisions
         self.decisions = decisions
         executor.javascriptEnabled = { settings.allowJavaScript }
-        let loop = AgentLoop(client: client, tools: executor, permissions: permissions, store: ChatStore(), config: .init(
+        let hands = HandsExecutor(permissions: permissions, apps: handsApps)
+        hands.decisions = decisions
+        self.hands = hands
+        let handsApps = handsApps
+        let router = ToolRouter(browser: executor, hands: hands) { box.loop?.chat.hands == true }
+        let loop = AgentLoop(client: client, tools: router, permissions: permissions, store: ChatStore(), config: .init(
             model: { Self.model(settings) },
             fallback: { Settings.fallback(for: Self.model(settings)) },
             tokenBudget: { Self.debugInt("tokenBudget") ?? settings.tokenBudget },
             javascript: { settings.allowJavaScript },
             context: {
+                $0.hands ? HandsPrompt.context(mode: permissions.mode, apps: handsApps.list, todo: $0.todo, notes: $0.notes) :
                 SystemPrompt.context(device: UIDevice.current.model, viewport: tabs.selected.webView.bounds.size, mode: permissions.mode,
                                      tabs: tabs.agentTabList, todo: $0.todo, notes: $0.notes)
             },
             maxSteps: { Self.debugInt("maxSteps") },
-            tabs: { tabs.agentURLs },
-            restoreTabs: { tabs.restore($0) }))
+            tabs: { box.loop?.chat.hands == true ? [] : tabs.agentURLs },
+            restoreTabs: { if box.loop?.chat.hands != true { tabs.restore($0) } }))
         box.loop = loop
         executor.onStatus = { [weak loop] in loop?.status = $0 }
+        hands.onStatus = { [weak loop] in loop?.status = $0 }
         loop.decisions = decisions
         self.permissions = permissions
         questions = Questions(permissions: permissions)
@@ -78,7 +93,10 @@ final class AppState {
         loop.onState = { [weak self] state in
             UIApplication.shared.isIdleTimerDisabled = state == .running
             self?.showProgress()
+            if state == .idle { self?.handsEnded() }
         }
+        presence.onLost = { [weak loop] in loop?.stop(.handsAwake) }
+        setHandsKey(Keychain.read(Keychain.hands))
         questions.install()
         let mark = permissions.onCard
         permissions.onCard = { [weak self] open in
@@ -93,7 +111,7 @@ final class AppState {
 
     /// A question waits in the app; it is also a notification while the app is not in front.
     private func ask() {
-        guard settings.askInNotifications else { return }
+        guard settings.askInNotifications || loop.chat.hands else { return }
         if let card = permissions.card, !inFront { questions.show(card) } else { questions.clear() }
     }
 
@@ -101,7 +119,15 @@ final class AppState {
         island.update(Island.content(loop.state, status: loop.status, asking: permissions.card != nil), request: loop.run?.prompt ?? "", failed: loop.lastError != nil)
     }
 
-    func send(_ text: String) {
+    /// False when the message was not taken, so it stays in the field.
+    @discardableResult
+    func send(_ text: String) -> Bool {
+        if loop.chat.hands { return startHands(text) }
+        sendToBrowser(text)
+        return settings.hasKey || LocalCommand(text) != nil
+    }
+
+    private func sendToBrowser(_ text: String) {
         if !loop.isActive, let c = LocalCommand(text) {
             Task { loop.record(text, await run(c)) }
             return
@@ -120,6 +146,7 @@ final class AppState {
     /// Gives the message to the model, whatever it says.
     func start(_ text: String) {
         guard settings.hasKey else { showSettings = true; return }
+        permissions.answerWithin = 90
         tabs.adoptSelected()
         loop.send(text)
     }
@@ -154,9 +181,68 @@ final class AppState {
         start(prompt)
     }
 
-    func newChat() async {
-        await loop.newChat()
+    func newChat(hands: Bool = false) async {
+        await loop.newChat(hands: hands)
         tabs.beginChat()
+    }
+
+    // MARK: - Hands
+
+    private func setHandsKey(_ record: String?) {
+        let c = record.flatMap { try? JSONDecoder().decode(RunnerCredentials.self, from: Data($0.utf8)) }
+        handsClient = c.map { RunnerClient(credentials: $0) }
+        handsFingerprint = c.map { $0.tokenID.prefix(4) + " " + $0.tokenID.suffix(4) }
+        hands.phone = handsClient
+    }
+
+    /// Asks Saarthi Hands for a key; the user allows it on the screen. Returns what went wrong.
+    func pairHands() async -> String? {
+        do {
+            let c = try await RunnerClient(credentials: nil).pair(clientName: "Saarthi")
+            let record = String(decoding: try JSONEncoder().encode(c), as: UTF8.self)
+            guard Keychain.write(record, Keychain.hands) else { return "The Keychain refused the key. Unlock the phone and try again." }
+            setHandsKey(record)
+            return nil
+        } catch { return error.localizedDescription }
+    }
+
+    func unpairHands() {
+        _ = Keychain.write("", Keychain.hands)
+        setHandsKey(nil)
+    }
+
+    private func startHands(_ text: String) -> Bool {
+        guard settings.hasKey else { showSettings = true; return false }
+        guard !loop.isActive, !routing, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard settings.handsAccepted, handsClient != nil else { showHands = true; return false }
+        routing = true
+        Task {
+            let problem = await prepareHands()
+            routing = false
+            if let problem { loop.record(text, problem) } else { loop.send(text) }
+        }
+        return true
+    }
+
+    /// Everything a Hands task needs before it may start. Returns what is missing.
+    private func prepareHands() async -> String? {
+        guard await Questions.requestPermission() else { return "Hands needs notifications: that is where Saarthi asks you before a risky step. Allow them in the Settings app under Saarthi." }
+        guard await Presence.allowed() else { return "Hands needs the microphone: it keeps Saarthi running while it works in another app. Nothing is recorded or sent. Allow it in the Settings app under Saarthi." }
+        do { try presence.start() } catch { return "The microphone could not start, so Saarthi could not keep running in the background. End any call and try again." }
+        permissions.answerWithin = 60
+        return nil
+    }
+
+    func resume() {
+        guard loop.chat.hands else { return loop.resume() }
+        guard settings.handsAccepted, handsClient != nil else { showHands = true; return }
+        Task { if let problem = await prepareHands() { loop.record("Resume", problem) } else { loop.resume() } }
+    }
+
+    private func handsEnded() {
+        guard presence.isOn else { return }
+        presence.stop()
+        if !inFront { questions.tell(loop.lastError == nil ? "Saarthi is done" : "Saarthi stopped", loop.lastError ?? "Open Saarthi to read the answer.") }
     }
 
     /// Auto needs one confirmation, the first time only.
@@ -176,7 +262,8 @@ final class AppState {
         if phase != .inactive { ask() }
         switch phase {
         case .background:
-            guard loop.isActive else { return }
+            // A Hands task works in other apps, so this one is always in the background then.
+            guard loop.isActive, !loop.chat.hands else { return }
             loop.setBackground(true)
             backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTask() }
         case .active:

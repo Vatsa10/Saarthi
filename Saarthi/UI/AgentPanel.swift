@@ -76,6 +76,12 @@ struct AgentPanel: View {
             }
             .font(.caption2).foregroundStyle(.secondary)
             Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath").frame(minHeight: 36) }.accessibilityLabel("Task history")
+            Button { Task { await app.newChat(hands: true) } } label: {
+                // Filled while this chat is one that works in the phone's apps.
+                Image(systemName: loop.chat.hands ? "hand.tap.fill" : "hand.tap").foregroundStyle(loop.chat.hands ? .white : Color.agent)
+                    .padding(6).background(loop.chat.hands ? Color.agent : .clear, in: Circle()).frame(minHeight: 36)
+            }
+            .accessibilityLabel("New Hands chat").accessibilityValue(loop.chat.hands ? "This is a Hands chat" : "")
             Button("New chat") { Task { await app.newChat() } }
         }
         .font(.footnote.weight(.medium))
@@ -87,7 +93,7 @@ struct AgentPanel: View {
         HStack(spacing: 10) {
             Circle().fill(loop.state == .running ? Color.agent : loop.state == .paused ? .yellow : Color(.tertiaryLabel))
                 .frame(width: 8, height: 8).accessibilityHidden(true)
-            TextField(loop.isActive ? "Working…" : voice.listening ? "Listening…" : "What should Saarthi do?", text: $draft, axis: .vertical)
+            TextField(loop.isActive ? "Working…" : voice.listening ? "Listening…" : loop.chat.hands ? "What should Saarthi do in your apps?" : "What should Saarthi do?", text: $draft, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($typing)
                 .accessibilityLabel("Message")
@@ -116,11 +122,11 @@ struct AgentPanel: View {
         Task {
             await voice.start(onText: { text in
                 draft = text
-                if opened == nil, !loop.isActive, let u = SpokenText.earlySite(text) { opened = u; app.tabs.selected.load(u) }
+                if opened == nil, !loop.isActive, !loop.chat.hands, let u = SpokenText.earlySite(text) { opened = u; app.tabs.selected.load(u) }
             }, onEnd: { text in
                 draft = text
                 // "Go back" and the like are done at once. A task waits for Send, because words can be misheard.
-                if !loop.isActive, LocalCommand(text) != nil { send() }
+                if !loop.isActive, !loop.chat.hands, LocalCommand(text) != nil { send() }
             })
         }
     }
@@ -133,8 +139,7 @@ struct AgentPanel: View {
     }
 
     private func send() {
-        app.send(draft)
-        if app.settings.hasKey || LocalCommand(draft) != nil { draft = "" }
+        if app.send(draft) { draft = "" }
         typing = false
     }
 }
@@ -147,7 +152,7 @@ private struct Transcript: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 if items.isEmpty {
-                    Text("Try “Open news.ycombinator.com and tell me the top three stories.”").font(.subheadline).foregroundStyle(.secondary)
+                    Text(app.loop.chat.hands ? "This chat works in Safari and Chrome, with your logins. Try “Open Safari and find the opening hours of the city library.”" : "Try “Open news.ycombinator.com and tell me the top three stories.”").font(.subheadline).foregroundStyle(.secondary)
                 }
                 ForEach(items) { ChatItemView(item: $0) }
                 if !app.loop.streaming.isEmpty { Text(app.loop.streaming).font(.subheadline) }

@@ -47,7 +47,32 @@ enum ToolCatalog {
                  ["domains": ["type": "array", "items": ["type": "string"], "description": "Host names you will visit."],
                   "approach": ["type": "array", "items": ["type": "string"], "description": "Short steps."]], required: ["domains", "approach"], tab: false)
         ]
-        t += [
+        t += own
+        if javascript {
+            t.append(tool("javascript_tool", "Run JavaScript in the page, with access to its DOM, variables and functions, and get the value back as JSON. Give one expression, or statements with return; await works; it must end in 10 seconds. The user approves the code first, so use it only for what the other tools cannot read or do. Never read cookies, storage or passwords with it.",
+                          ["code": string("The code.")], required: ["code"]))
+        }
+        return t
+    }
+
+    /// The tools of a Hands chat.
+    static let hands: [JSONValue] = [
+        tool("phone_look", "List what is on the screen: the app in front, whether the keyboard is up, and every element with its number, kind, name and centre in points.",
+             ["image": ["type": "boolean", "description": "Also return a picture of the screen, one pixel per point. Default false."]], tab: false),
+        tool("phone_tap", "Tap an element by its number in the newest list, or a point. Returns the new list.",
+             ["n": ["type": "integer", "description": "Number in the newest list."],
+              "x": ["type": "number", "description": "Points from the left, only when no listed element fits."], "y": ["type": "number", "description": "Points from the top."]], tab: false),
+        tool("phone_type", "Type into the text field you tapped last. Existing text stays; an address field that was just tapped is replaced.",
+             ["text": string("One line of text."), "submit": ["type": "boolean", "description": "Press the Return, Go or Search key afterwards. Default false."]], required: ["text"], tab: false),
+        tool("phone_swipe", "Move a finger over the screen by about one page. up shows what is further down.",
+             ["direction": ["type": "string", "enum": ["up", "down", "left", "right"]]], required: ["direction"], tab: false),
+        tool("phone_open_app", "Open one of the allowed apps and list its screen.", ["name": string("Name of the app, such as Safari.")], required: ["name"], tab: false),
+        tool("phone_home", "Go to the Home Screen.", [:], tab: false),
+        tool("phone_wait", "Wait for something that is loading.", ["seconds": ["type": "number", "description": "At most 10, default 2."]], tab: false)
+    ] + own
+
+    /// Tools that only touch the task's own state.
+    private static let own: [JSONValue] = [
             tool("todo_write", "Replace your task list. Write it first for any task with three or more steps, and keep it current. The user sees it as a checklist.",
                  ["items": ["type": "array", "items": ["type": "object", "required": ["id", "text", "status"], "properties": [
                     "id": ["type": "string"], "text": ["type": "string"],
@@ -57,11 +82,5 @@ enum ToolCatalog {
                  ["title": string("Short label."), "content": string("The facts: names, numbers, dates, links."), "url": string("Page it came from. Default: the current page.")],
                  required: ["title", "content"], tab: false),
             tool("notes_read", "Read back all saved notes.", [:], tab: false)
-        ]
-        if javascript {
-            t.append(tool("javascript_tool", "Run JavaScript in the page, with access to its DOM, variables and functions, and get the value back as JSON. Give one expression, or statements with return; await works; it must end in 10 seconds. The user approves the code first, so use it only for what the other tools cannot read or do. Never read cookies, storage or passwords with it.",
-                          ["code": string("The code.")], required: ["code"]))
-        }
-        return t
-    }
+    ]
 }

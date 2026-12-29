@@ -1,13 +1,24 @@
 Saarthi
 
-No third-party code is included. These projects were read for reference while designing the page script and browser layer:
+Third-party code in this repository, all under the Apache License 2.0:
+
+- iCTRL (https://github.com/OpenMinis/iCTRL), copyright its authors: the runner app in vendor/iCTRL, as changed by stardive.
+  Licence and further notices: vendor/iCTRL/LICENSE, vendor/iCTRL/NOTICE.md. Changes: vendor/VENDORED.md.
+- stardive (https://github.com/DanielOu1208/stardive), Copyright 2026 Daniel Ou: most of the files in Saarthi/Hands, the fake runner
+  and envelope tests in SaarthiTests, and the recorded screens in fixtures/hands. Each ported Swift file names its origin and what was changed.
+  Licence: vendor/LICENSE-stardive. Its notice: vendor/NOTICE-stardive.
+- firedive (https://github.com/kevinbadi/firedive), a modified version of stardive: the scripts tools/install.sh, tools/start-hands.sh
+  and tools/find-phone.sh.
+
+The idevice library (https://github.com/jkcoxson/idevice), MIT License, is not in this repository; building the runner downloads it.
+
+These projects were read for reference while designing the page script and browser layer; no code of theirs is included:
 
 - Gepetto (github.com/haplollc/Gepetto)
 - agent-browser-kit (github.com/adrum/agent-browser-kit)
 - BareBonesBrowser (github.com/duckduckgo/BareBonesBrowser), Apache License 2.0
 - Marionette (github.com/LinusU/Marionette)
 
-stardive (https://github.com/DanielOu1208/stardive), firedive (https://github.com/kevinbadi/firedive) and
-mobile-dive (https://github.com/PallavAg/mobile-dive), Apache License 2.0. Ideas taken, code written for this project:
-several actions from one reading, the page handed back with an action, the sharper risk gate, refusing stale and
-repeated coordinate clicks, model fallback, recorded streams, fault codes, local commands, task metrics.
+Ideas in the browser part that came from stardive, firedive and mobile-dive (https://github.com/PallavAg/mobile-dive), with code
+written for this project: several actions from one reading, the page handed back with an action, the sharper risk gate, refusing stale
+and repeated coordinate clicks, model fallback, recorded streams, fault codes, local commands, task metrics.

@@ -45,3 +45,27 @@ The task reached the step limit set for this run. Send "continue" to go on.
 ## SA-49
 
 Something failed that Saarthi has no better name for. Send "continue" once. If it fails again, close the app and open it again.
+
+## SA-50
+
+In Hands mode an app came to the front that is not on your list, for example because a link opened it. Saarthi touched nothing there and sent nothing of its screen to the model. Go back to the app you want and send "continue", or add the app under Settings, Hands. Wallet, password, authenticator, banking, UPI and payment apps, the App Store and Settings can never be added.
+
+## SA-51
+
+The iPhone locked during a Hands task. Unlock it and send "continue". A longer auto-lock time under Settings, Display & Brightness helps with long tasks.
+
+## SA-52
+
+A system question was on the screen, such as a request for location or notifications. Saarthi never answers these. Answer it yourself, then send "continue".
+
+## SA-53
+
+The second app, Saarthi Hands, is not running or does not answer. It must be started from your Mac after every restart of the iPhone: connect the iPhone and run `tools/start-hands.sh`. Then send "continue".
+
+## SA-54
+
+Saarthi is not paired with Saarthi Hands, or the key is no longer valid. Open Settings, Hands, tap Pair and allow the request on the iPhone.
+
+## SA-55
+
+A call or another app took the microphone. The open microphone is what keeps Saarthi running while it works in another app; its sound is thrown away. End the call or the recording and send "continue".

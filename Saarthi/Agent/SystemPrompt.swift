@@ -70,13 +70,17 @@ enum SystemPrompt {
     Short replies for a phone screen. Say what you did and what you found. Do not narrate each step.
     """
 
-    static func context(now: Date = Date(), device: String, viewport: CGSize, mode: PermissionMode, tabs: String, todo: [TodoItem] = [], notes: [Note] = []) -> String {
+    static func time(_ d: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "EEEE d MMMM yyyy, HH:mm zzz"
-        return """
+        return f.string(from: d)
+    }
+
+    static func context(now: Date = Date(), device: String, viewport: CGSize, mode: PermissionMode, tabs: String, todo: [TodoItem] = [], notes: [Note] = []) -> String {
+        """
         <system-reminder>
-        Now: \(f.string(from: now))
+        Now: \(time(now))
         Device: \(device), viewport \(Int(viewport.width))x\(Int(viewport.height)) CSS pixels
         Permission mode: \(mode.title)
         Your tabs:

@@ -15,6 +15,8 @@ final class Settings {
     var tokenBudget: Int { didSet { defaults.set(tokenBudget, forKey: "tokenBudget") } }
     var autoConfirmed: Bool { didSet { defaults.set(autoConfirmed, forKey: "autoConfirmed") } }
     var askInNotifications: Bool { didSet { defaults.set(askInNotifications, forKey: "askInNotifications") } }
+    /// The costs and risks of Hands were shown and accepted.
+    var handsAccepted: Bool { didSet { defaults.set(handsAccepted, forKey: "handsAccepted") } }
     private(set) var hasKey = false
 
     @ObservationIgnored let baseURL: URL
@@ -28,6 +30,7 @@ final class Settings {
         tokenBudget = defaults.integer(forKey: "tokenBudget")
         autoConfirmed = defaults.bool(forKey: "autoConfirmed")
         askInNotifications = defaults.bool(forKey: "askInNotifications")
+        handsAccepted = defaults.bool(forKey: "handsAccepted")
         var base = URL(string: "https://api.anthropic.com")!
         var mock = false
         #if DEBUG
@@ -58,10 +61,15 @@ final class Settings {
 }
 
 enum Keychain {
-    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Saarthi", kSecAttrAccount as String: "anthropic-api-key"]
+    /// The key that lets this app control the phone through Saarthi Hands.
+    static let hands = "hands-key"
 
-    static func read() -> String? {
-        var q = query
+    private static func query(_ account: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Saarthi", kSecAttrAccount as String: account]
+    }
+
+    static func read(_ account: String = "anthropic-api-key") -> String? {
+        var q = query(account)
         q[kSecReturnData as String] = true
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
@@ -69,10 +77,10 @@ enum Keychain {
     }
 
     /// An empty value removes the key.
-    static func write(_ value: String) -> Bool {
-        SecItemDelete(query as CFDictionary)
+    static func write(_ value: String, _ account: String = "anthropic-api-key") -> Bool {
+        SecItemDelete(query(account) as CFDictionary)
         if value.isEmpty { return true }
-        var q = query
+        var q = query(account)
         q[kSecValueData as String] = Data(value.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess

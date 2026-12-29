@@ -51,6 +51,10 @@ struct SettingsScreen: View {
                     Text("With notifications on, you can answer Saarthi’s questions while you use another app. A question without an answer after 90 seconds counts as no. The token budget is per task and counts cached tokens. 0 means no limit.")
                 }
 
+                Section {
+                    NavigationLink("Hands") { HandsScreen() }
+                } footer: { Text("Lets Saarthi work in the real Safari and Chrome of this iPhone. Needs a Mac to set up.") }
+
                 Section("Sites always allowed") {
                     if app.permissions.standingHosts.isEmpty { Text("None").foregroundStyle(.secondary) }
                     ForEach(app.permissions.standingHosts, id: \.self) { h in

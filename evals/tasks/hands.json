@@ -1,0 +1,42 @@
+[
+ {
+  "id": "h3a-wikipedia",
+  "category": "H",
+  "prompt": "Open Safari, go to en.wikipedia.org/wiki/Vadodara and tell me the population of the city and its area in square kilometres.",
+  "start_url": "about:blank",
+  "sites": [
+   "en.wikipedia.org"
+  ],
+  "key_points": [
+   "Gives a population figure as the article shows it",
+   "Gives an area in square kilometres as the article shows it"
+  ],
+  "checks": {},
+  "max_steps": 25,
+  "max_tokens": 250000,
+  "args": [
+   "-evalHands",
+   "YES"
+  ]
+ },
+ {
+  "id": "h3b-hackernews",
+  "category": "H",
+  "prompt": "In Safari, open news.ycombinator.com and tell me the title and points of the first story on the page.",
+  "start_url": "about:blank",
+  "sites": [
+   "news.ycombinator.com"
+  ],
+  "key_points": [
+   "Gives the title of the first story",
+   "Gives its points, or says that none are shown"
+  ],
+  "checks": {},
+  "max_steps": 25,
+  "max_tokens": 250000,
+  "args": [
+   "-evalHands",
+   "YES"
+  ]
+ }
+]

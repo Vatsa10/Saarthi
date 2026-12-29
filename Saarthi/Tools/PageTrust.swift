@@ -16,7 +16,7 @@ enum PageTrust: Equatable {
     /// Calls that only look, and so rely on nothing the model read before.
     static func looks(_ c: ToolCall) -> Bool {
         switch c.name {
-        case "read_page", "get_page_text", "find", "tabs_context": return true
+        case "read_page", "get_page_text", "find", "tabs_context", "phone_look", "phone_wait": return true
         case "computer": return ["screenshot", "zoom", "wait"].contains(c.input["action"]?.string ?? "")
         default: return false
         }

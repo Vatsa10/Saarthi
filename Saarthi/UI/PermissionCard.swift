@@ -18,7 +18,7 @@ struct PermissionCard: View {
                     .frame(maxHeight: 140)
                 buttons { deny; always; primary("Allow once", .once) }
             case .risk(let risk, let host):
-                title(risk.token.isEmpty ? "Open \(risk.name)?" : "Click “\(risk.name)” on \(host)?")
+                title(risk.opens ? "Open \(risk.name)?" : "Click “\(risk.name)” on \(host)?")
                 Text(risk.explanation + " Saarthi asks every time.").detail()
                 buttons { deny; primary("Approve", .approve) }
             case .plan(let domains, let steps):

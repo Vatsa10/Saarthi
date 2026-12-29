@@ -48,6 +48,15 @@ final class Questions: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.category, content: c, trigger: nil))
     }
 
+    /// Tells how a task ended while the app is not in front.
+    func tell(_ title: String, _ body: String) {
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.body = body
+        c.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ended", content: c, trigger: nil))
+    }
+
     func clear() {
         let c = UNUserNotificationCenter.current()
         c.removeDeliveredNotifications(withIdentifiers: [Self.category])

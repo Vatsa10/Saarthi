@@ -20,14 +20,17 @@ struct Risk: Equatable {
     var category: String
     var name: String
     var token: String
+    /// An address that would open, not a control.
+    var opens = false
 
     init(navigationTo url: URL, category: String) {
         self.category = category
         name = (Host.of(url) ?? "") + url.path()
         token = ""
+        opens = true
     }
 
-    /// From the decision layer; the page script does not know this target as risky.
+    /// From the decision layer or from Hands; the page script does not know this target as risky.
     init(category: String, name: String) { self.category = category; self.name = name; token = "" }
 
     init?(_ v: JSONValue) {
@@ -41,6 +44,7 @@ struct Risk: Equatable {
         case "send": return "This looks like it sends or posts something."
         case "delete": return "This looks like it deletes or cancels something."
         case "form": return "The last action sends a form to this address."
+        case "unknown": return "Saarthi cannot tell what is there."
         default: return "This looks like a sign-in or account change."
         }
     }
@@ -66,7 +70,7 @@ struct LoopGuard {
         if count >= 6 { return .stop }
         if count >= 3 { return .warn }
         trail = trail.suffix(11) + [key]
-        if call.name == "computer" || call.name == "form_input", !PageTrust.looks(call) {
+        if call.name == "computer" || call.name == "form_input" || call.name.hasPrefix("phone_"), !PageTrust.looks(call) {
             let still = result.isError || result.text.contains("nothing visible changed") || result.text.contains("did not move")
             // Several tries planned in one reply are one attempt: the model has not seen the first fail.
             if !still { idle = 0 } else if reply == nil || reply != idleReply { idle += 1 }

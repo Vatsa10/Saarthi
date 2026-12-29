@@ -26,7 +26,7 @@ struct BrowserScreen: View {
                 }
                 .clipped()
                 .overlay {
-                    if app.loop.state == .running {
+                    if app.loop.state == .running, !app.loop.chat.hands {
                         Rectangle().strokeBorder(Color.agent, lineWidth: 3).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
@@ -42,6 +42,7 @@ struct BrowserScreen: View {
         .tint(.agent)
         .sheet(isPresented: $showTabs) { TabSwitcher() }
         .sheet(isPresented: $app.showSettings) { SettingsScreen() }
+        .sheet(isPresented: $app.showHands) { NavigationStack { HandsScreen(asSheet: true) }.tint(.agent) }
         .alert("Turn on Auto?", isPresented: $app.confirmAuto) {
             Button("Turn on Auto") { app.acceptAuto() }
             Button("Cancel", role: .cancel) {}
@@ -71,7 +72,7 @@ private struct ResumeBanner: View {
             }
             Spacer(minLength: 8)
             Button("Discard") { app.loop.discardInterrupted() }.buttonStyle(.bordered)
-            Button("Resume") { app.loop.resume() }.buttonStyle(.borderedProminent)
+            Button("Resume") { app.resume() }.buttonStyle(.borderedProminent)
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 16).padding(.vertical, 10)
