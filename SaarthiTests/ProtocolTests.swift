@@ -51,6 +51,34 @@ final class SSEParserTests: XCTestCase {
         }
     }
 
+    /// Streams recorded from the real API with devtools/record_streams.py.
+    func testRecordedStreams() throws {
+        let folder = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "fixtures", withExtension: nil)).appending(path: "streams")
+        for (name, tools, stop, thinks) in [("parallel-tools", 3, "tool_use", true), ("answer", 0, "end_turn", false), ("cut-off", 0, "max_tokens", false), ("forced-choice", 1, "tool_use", false)] {
+            let bytes = try Data(contentsOf: folder.appending(path: name + ".sse"))
+            var first: APIResponse?
+            for size in [1, 7, 1000, bytes.count] {
+                var p = SSEParser(), acc = ResponseAccumulator(), i = 0
+                while i < bytes.count {
+                    try p.feed(bytes.subdata(in: i..<min(i + size, bytes.count))).forEach { try acc.apply($0) }
+                    i += size
+                }
+                XCTAssertTrue(acc.finished, name)
+                if let first { XCTAssertEqual(acc.response.content, first.content, "\(name), chunk size \(size)") } else { first = acc.response }
+            }
+            let r = try XCTUnwrap(first)
+            let calls = r.content.compactMap { if case .toolUse(let c) = $0 { return c } else { return nil } }
+            XCTAssertEqual(r.stopReason, stop, name)
+            XCTAssertGreaterThanOrEqual(calls.count, tools, name)
+            XCTAssertTrue(calls.allSatisfy { $0.id.hasPrefix("toolu_") && $0.input.text.count > 5 }, name)
+            XCTAssertGreaterThan(r.usage.output, 0, name)
+            if thinks {
+                let signed = r.content.contains { if case .raw(let v) = $0 { return v["type"] == "thinking" && v["signature"]?.string?.isEmpty == false } else { return false } }
+                XCTAssertTrue(signed, "\(name): the thinking block keeps its signature")
+            }
+        }
+    }
+
     func testErrorEventSurfaces() {
         var p = SSEParser(), acc = ResponseAccumulator()
         let e = p.feed(Data(#"data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#.utf8 + [10]))
