@@ -174,4 +174,13 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(u.total, 20_350)
         XCTAssertEqual(u.charged, 1_350)
     }
+
+    func testTheSmallModelCountsLittleTowardTheBudget() throws {
+        var run = TaskRun(prompt: "p", mode: "ask"), main = Usage(), small = Usage()
+        main.input = 1_000; small.input = 20_000
+        run.usage = main + small; run.smallUsage = small
+        XCTAssertEqual(run.charged, 2_000)
+        run.smallUsage = nil
+        XCTAssertEqual(run.charged, 21_000, "runs saved before this change")
+    }
 }

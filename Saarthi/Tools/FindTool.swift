@@ -32,16 +32,28 @@ struct FindTool {
             let row = rows.first { $0.contains("[\(ref)]") }.map { $0.trimmingCharacters(in: .whitespaces) } ?? "\(ref) \(d["role"]?.string ?? "")"
             lines.append("\(row.prefix(260)) (\(d["x"]?.int ?? 0), \(d["y"]?.int ?? 0))")
         }
-        return lines.isEmpty ? "no matching elements" : lines.joined(separator: "\n")
+        let absent = Self.absent(tree, from: query)
+        let note = absent.isEmpty ? "" : "\nWords that appear nowhere on the page as it is now: \(absent.joined(separator: ", ")). Do not search for them here again."
+        return (lines.isEmpty ? "no matching elements" : lines.joined(separator: "\n")) + note
+    }
+
+    nonisolated static let common: Set<String> = ["the", "and", "or", "for", "of", "in", "to", "on", "with", "any", "all", "button", "link", "checkbox", "element", "option", "options", "ref", "text", "field", "page"]
+
+    nonisolated static func words(_ s: some StringProtocol) -> Set<String> {
+        Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 1 || $0.first?.isNumber == true })
+    }
+
+    /// Words of the query that the page does not hold in any form, so that the model stops looking for a control that is not there.
+    nonisolated static func absent(_ tree: String, from query: String) -> [String] {
+        let page = tree.lowercased()
+        return words(query).subtracting(common).filter { w in w.count > 3 && w.allSatisfy(\.isLetter) && !page.contains(w.hasSuffix("s") ? String(w.dropLast()) : w) }.sorted().prefix(8).map { $0 }
     }
 
     /// The lines of a large page that share words with the query, rare words first, each with its parents and what follows it.
     /// Nil when the page is small enough to send whole, or when nothing matches.
     nonisolated static func narrow(_ tree: String, to query: String, over size: Int = 40_000) -> String? {
         guard tree.utf8.count > size else { return nil }
-        func words(_ s: Substring) -> Set<String> { Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 1 || $0.first?.isNumber == true }) }
-        let common: Set<String> = ["the", "and", "or", "for", "of", "in", "to", "on", "with", "any", "all", "button", "link", "checkbox", "element", "option", "options", "ref", "text", "field", "page"]
-        let wanted = words(query[...]).subtracting(common)
+        let wanted = words(query).subtracting(common)
         let lines = tree.split(separator: "\n")
         let hits = lines.map { words($0).intersection(wanted) }
         var seen: [String: Int] = [:]

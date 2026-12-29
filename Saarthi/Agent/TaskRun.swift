@@ -46,6 +46,8 @@ struct TaskRun: Codable, Identifiable, Equatable {
     var updated = Date()
     var steps = 0
     var usage = Usage()
+    /// The part of `usage` that the small model used: find and the decision layer.
+    var smallUsage: Usage? = Usage()
     var todo: [TodoItem] = []
     var notes: [Note] = []
     /// The agent's tabs, active one first.
@@ -55,6 +57,12 @@ struct TaskRun: Codable, Identifiable, Equatable {
     var error: String?
     /// Where this run starts in the chat transcript.
     var firstItem = 0
+
+    /// What the task has used of its budget. The small model costs a twentieth of the main one, so its tokens count as a twentieth.
+    var charged: Int {
+        let small = smallUsage ?? Usage()
+        return usage.charged - small.charged + small.charged / 20
+    }
 }
 
 /// One JSON file per run.

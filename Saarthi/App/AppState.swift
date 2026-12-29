@@ -51,8 +51,8 @@ final class AppState {
         let client = AnthropicClient { .init(baseURL: settings.baseURL, apiKey: settings.apiKey) }
         final class Box { weak var loop: AgentLoop? }
         let box = Box()
-        let executor = ToolExecutor(tabs: tabs, permissions: permissions, find: FindTool(client: client) { box.loop?.addUsage($0) })
-        let decisions = settings.mock ? nil : HaikuDecisions(client: client) { box.loop?.addUsage($0, decision: true) }
+        let executor = ToolExecutor(tabs: tabs, permissions: permissions, find: FindTool(client: client) { box.loop?.addUsage($0, small: true) })
+        let decisions = settings.mock ? nil : HaikuDecisions(client: client) { box.loop?.addUsage($0, small: true, decision: true) }
         executor.decisions = decisions
         self.decisions = decisions
         executor.javascriptEnabled = { settings.allowJavaScript }

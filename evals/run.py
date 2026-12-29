@@ -443,7 +443,10 @@ def attempt(run, t, a, budget, n, suffix):
     r = execute(t, a.model, run / folder, budget)
     spend(total(r.get("usage", {})))
     v = grade(t, r, run / folder, a.suite)
-    c = cost(a.model, r.get("usage", {}))
+    small = r.get("smallUsage", {})
+    c = cost(a.model, {k: v - small.get(k, 0) for k, v in r.get("usage", {}).items()})
+    if c is not None:
+        c += cost("claude-haiku-5-5", small) or 0
     print(" => %s  %s  (%s steps, %s tokens, $%.3f, %s s)" % (v["verdict"].upper(), v["reason"][:300], r.get("steps"), format(total(r.get("usage", {})), ","), c or 0, r.get("seconds")), flush=True)
     return {"task": t["id"], "folder": folder, "model": a.model, "verdict": v["verdict"], "reason": v["reason"], "category": v.get("failure_category"), "pain": t.get("pain"),
             "answer": r.get("finalText") or "", "steps": r.get("steps") or 0, "tokens": total(r.get("usage", {})), "decision_tokens": r.get("decisionTokens", 0), "usage": r.get("usage", {}), "cost": c, "seconds": r.get("seconds", 0),

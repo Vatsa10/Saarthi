@@ -50,6 +50,22 @@ final class AgentLoopTests: XCTestCase {
         assertValid()
     }
 
+    func testUsageOfTheSmallModelIsKeptApart() async {
+        make(.ask, [toolStep(1), end])
+        tools.handler = { [unowned self] _ in
+            var u = Usage()
+            u.input = 2_000
+            loop.addUsage(u, small: true)
+            return "found"
+        }
+        loop.send("go")
+        await loop.finished()
+        XCTAssertEqual(loop.run?.smallUsage?.input, 2_000)
+        XCTAssertEqual(loop.taskTokens, loop.run?.charged)
+        XCTAssertLessThan(loop.taskTokens, 1_000)
+        XCTAssertGreaterThan(loop.run?.usage.total ?? 0, 2_000)
+    }
+
     func testStopMidStreamDiscardsTheReply() async throws {
         make(.ask, [SSE.message([SSE.text("partial")], stop: nil)])
         StubProtocol.hang = true

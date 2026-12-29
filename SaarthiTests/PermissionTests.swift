@@ -143,4 +143,10 @@ final class PermissionTests: XCTestCase {
         for s in ["document", "  dialog", "Audio jack", "ref_9001", "ref_9002"] { XCTAssertTrue(part.contains(s), s) }
         XCTAssertNil(FindTool.narrow(tree, to: "zebra"))
     }
+
+    func testFindNamesTheWordsThatAreNotThere() {
+        let tree = "document\n  checkbox \"12 GB\" [ref_1]\n  textbox \"Search filter\" [ref_2]"
+        XCTAssertEqual(FindTool.absent(tree, from: "weight filters, 12 GB checkbox, audio jack"), ["audio", "jack", "weight"])
+        XCTAssertEqual(FindTool.absent(tree, from: "search filter button"), [])
+    }
 }

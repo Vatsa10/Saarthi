@@ -97,7 +97,7 @@ final class AgentLoop {
     }
 
     private func begin() {
-        taskTokens = run?.usage.charged ?? 0
+        taskTokens = run?.charged ?? 0
         steps = run?.steps ?? 0
         lastError = nil
         metrics = TaskMetrics()
@@ -179,11 +179,16 @@ final class AgentLoop {
         store.clear()
     }
 
-    func addUsage(_ u: Usage, decision: Bool = false) {
+    func addUsage(_ u: Usage, small: Bool = false, decision: Bool = false) {
         if decision { decisionTokens += u.total }
         chat.usage = chat.usage + u
-        if let old = run?.usage { run?.usage = old + u }
-        taskTokens += u.charged
+        // Copied first: optional chaining opens write access to `run` before the right side is read.
+        if var r = run {
+            r.usage = r.usage + u
+            if small { r.smallUsage = (r.smallUsage ?? Usage()) + u }
+            run = r
+        }
+        taskTokens += small ? u.charged / 20 : u.charged
     }
 
     func setBackground(_ on: Bool) {

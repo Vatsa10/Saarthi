@@ -88,3 +88,5 @@ Found with the hard set.
 - **Cookie dialogs.** The decision layer no longer counts a choice in a cookie dialog as an account change. The word rules did not change.
 - **Refs of redrawn controls** stay the same in later readings too, unless two alike were ever on the page at once. A change of the count alone is not reported as new.
 - **The token budget of a task** counts text read again from the cache at a twentieth, which is what it costs. Before, 85 to 90% of a long task's count was such text, and it stopped tasks at about 0.30 dollars. The session limit of the eval runner still counts every token in full.
+- **The small model's tokens** (find, decision layer) count at a twentieth toward the budget of a task, because that is their price. Before, `find` on a large page used up the budget of a task that had cost 0.25 dollars.
+- **find** names the words of the query that are nowhere on the page, so the model checks that condition another way instead of searching again.

@@ -99,6 +99,7 @@ final class EvalRecorder {
             "visitedURLs": .array(visited.map(JSONValue.string)),
             "steps": .int(loop.steps),
             "usage": Self.json(run?.usage ?? Usage()),
+            "smallUsage": Self.json(run?.smallUsage ?? Usage()),
             "modelCalls": .int(loop.metrics.modelCalls),
             "actions": .int(loop.metrics.actions),
             "firstActionSeconds": loop.metrics.firstAction.map { .double(($0 * 100).rounded() / 100) } ?? .null,
