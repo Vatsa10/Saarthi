@@ -167,4 +167,11 @@ final class ClientTests: XCTestCase {
         catch { XCTAssertEqual(error as? APIError, .keyRejected) }
         XCTAssertEqual(StubProtocol.requests.count, 1)
     }
+
+    func testCachedTextCountsLittleTowardTheBudget() {
+        var u = Usage()
+        u.input = 100; u.output = 50; u.cacheWrite = 200; u.cacheRead = 20_000
+        XCTAssertEqual(u.total, 20_350)
+        XCTAssertEqual(u.charged, 1_350)
+    }
 }

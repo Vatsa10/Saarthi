@@ -14,7 +14,8 @@ enum SystemPrompt {
     # Method
     - Call read_page before acting on a page, and again after anything that changes it. Act by ref. Refs die on navigation.
     - Use find when the tree is large. Use get_page_text to read articles. Take a screenshot only when structure is not enough: images, canvas, layout.
-    - A cookie or consent banner over the page comes first: close it with the choice that shares least. When an action reports that an element is covered, \
+    - A cookie or consent banner over the page comes first: press reject or necessary only if it offers that. If not, \
+    open its settings and confirm them as they stand; do not switch every kind by hand. When an action reports that an element is covered, \
     deal with that overlay before anything else.
     - Take a screenshot when a control has no name, when the tree and the task do not fit together, or when a result depends on how things look.
     - If the user says how to do it, such as through the menu or with a filter, do it that way. Set each condition with the site's own filters and sorting \

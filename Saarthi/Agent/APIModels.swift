@@ -119,6 +119,8 @@ struct Message: Equatable {
 
 struct Usage: Equatable, Codable {
     var input = 0, cacheWrite = 0, cacheRead = 0, output = 0
+    /// What counts toward the budget of a task. Text read again from the cache costs a twentieth, so it counts as a twentieth.
+    var charged: Int { total - cacheRead + cacheRead / 20 }
     var prompt: Int { input + cacheWrite + cacheRead }
     var total: Int { prompt + output }
 

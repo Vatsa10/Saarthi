@@ -97,7 +97,7 @@ final class AgentLoop {
     }
 
     private func begin() {
-        taskTokens = run?.usage.total ?? 0
+        taskTokens = run?.usage.charged ?? 0
         steps = run?.steps ?? 0
         lastError = nil
         metrics = TaskMetrics()
@@ -183,7 +183,7 @@ final class AgentLoop {
         if decision { decisionTokens += u.total }
         chat.usage = chat.usage + u
         if let old = run?.usage { run?.usage = old + u }
-        taskTokens += u.total
+        taskTokens += u.charged
     }
 
     func setBackground(_ on: Bool) {

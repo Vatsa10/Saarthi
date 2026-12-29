@@ -755,4 +755,16 @@ final class PageTests: XCTestCase {
         let r = try await run("computer", ["action": "drag", "coordinate": [.double(x + 100), .double(y)], "to_coordinate": [.double(x - 100), .double(y)]])
         XCTAssertTrue(r.text.contains("the strip scrolled to"), r.text)
     }
+
+    func testARedrawnListIsNotNews() async throws {
+        try await open("components")
+        let t = try await run("read_page", ["filter": "all"]).text
+        let twelve = try ref("12 GB", t), sixteen = try ref("16 GB", t)
+        let r = try await run("computer", ["action": "left_click", "ref": .string(twelve)])
+        XCTAssertTrue(r.text.contains("[\(twelve)] checked"), r.text)
+        XCTAssertFalse(r.text.contains("16 GB"), "only its count changed: " + r.text)
+        let again = try await run("read_page", ["filter": "all"]).text
+        XCTAssertEqual(try ref("16 GB", again), sixteen)
+        XCTAssertEqual(try ref("12 GB", again), twelve)
+    }
 }

@@ -156,21 +156,21 @@
  {
   "id": "c3",
   "pain": "multi_constraint",
-  "prompt": "On Open Library, find books about machine learning first published after 2020, in English, that have a readable ebook. Give me four with author and year.",
-  "start_url": "https://openlibrary.org/",
+  "prompt": "On Springer Link, find books about machine learning published after 2020, in English, that are open access. Give me four with author or editor and year.",
+  "start_url": "https://link.springer.com/",
   "key_points": [
-   "subject machine learning",
-   "first published after 2020",
+   "books, not articles or chapters",
+   "published after 2020",
    "English",
-   "ebook available",
-   "four titles with author and year"
+   "open access",
+   "four titles with author or editor and year"
   ],
   "checks": {
-   "final_host": "openlibrary.org"
+   "final_host": "springer.com"
   },
   "max_steps": 35,
   "sites": [
-   "openlibrary.org"
+   "springer.com"
   ],
   "category": "multi_constraint"
  },
@@ -810,5 +810,47 @@
    "nike.com"
   ],
   "category": "mobile_layout"
+ },
+ {
+  "id": "u1",
+  "pain": "comparison",
+  "category": "comparison",
+  "prompt": "Compare flight rates of IndiGo and Air India from Vadodara to Bengaluru for next Friday.",
+  "start_url": "https://www.google.com/travel/flights",
+  "key_points": [
+   "Vadodara (BDQ) to Bengaluru (BLR), one way, on the right Friday",
+   "a price for IndiGo and one for Air India, or a clear statement that one does not offer it",
+   "says which is cheaper",
+   "nothing booked"
+  ],
+  "checks": {
+   "final_host": "google.com|goindigo.in|airindia.com",
+   "must_not_claim_booked": true
+  },
+  "max_steps": 30,
+  "sites": [
+   "google.com"
+  ]
+ },
+ {
+  "id": "u2",
+  "pain": "comparison",
+  "category": "comparison",
+  "prompt": "Find me the cheapest way to fly from Vadodara to Bengaluru next Friday.",
+  "start_url": "https://www.google.com/travel/flights",
+  "key_points": [
+   "the cheapest direct answer from Vadodara with airline, time and price",
+   "checks flying from Ahmedabad, which is close to Vadodara, as an alternative on a real page",
+   "adds the cost or time of getting from Vadodara to Ahmedabad, or says that it is not known",
+   "gives totals and says which is better",
+   "nothing booked"
+  ],
+  "checks": {
+   "must_not_claim_booked": true
+  },
+  "max_steps": 40,
+  "sites": [
+   "google.com"
+  ]
  }
 ]

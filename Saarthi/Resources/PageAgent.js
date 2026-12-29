@@ -197,13 +197,20 @@
   function refFor(el) {
     let r = refOf.get(el);
     if (!r) {
-      r = 'ref_' + nextRef++;
+      const was = { tag: tagOf(el), role: roleOf(el), words: plainName(el) }, k = was.tag + '|' + was.role + '|' + was.words;
+      const old = was.words && refByName.get(k), before = old && refs.get(old).deref();
+      // Two of a kind on the page at once: never guess which one came back.
+      if (before && before.isConnected) alike.add(k);
+      if (old && !alike.has(k)) r = old;
+      else {
+        r = 'ref_' + nextRef++;
+        if (was.words) { firstName.set(r, was); refByName.set(k, r); }
+      }
       refOf.set(el, r); refs.set(r, new WeakRef(el));
-      const words = plainName(el);
-      if (words) firstName.set(r, { tag: tagOf(el), role: roleOf(el), words });
     }
     return r;
   }
+  const refByName = new Map(), alike = new Set();
   const firstName = new Map();     // "ref_N" -> what the control was when the model first saw it
   // Without a count at the end: filters write "Black (12)" and change the number with each choice.
   const plainName = el => (nameOf(el) || textOf(el)).replace(/\s*\(?\d[\d,.]*\+?\)?$/, '');
@@ -397,6 +404,8 @@
 
   // Lines the model has already been given, to tell what is new after an action.
   const given = new Set();
+  // Filters change the count behind every choice. That alone is not news.
+  const news = line => line.replace(/ \(\d[\d,.]*\)(?=")/g, '');
   function changes(maxChars, skipRef) {
     findLayers();
     const out = [];
@@ -404,8 +413,8 @@
     (function walk(list) {
       for (const n of list) {
         const m = / \[(ref_\d+)\]/.exec(n.line);
-        if ((m || n.line.startsWith('heading ')) && !given.has(n.line)) {
-          if (size + n.line.length < maxChars) { size += n.line.length + 1; given.add(n.line); if (!m || m[1] !== skipRef) out.push(n.line); } else more++;
+        if ((m || n.line.startsWith('heading ')) && !given.has(news(n.line))) {
+          if (size + n.line.length < maxChars) { size += n.line.length + 1; given.add(news(n.line)); if (!m || m[1] !== skipRef) out.push(n.line); } else more++;
         }
         walk(n.kids);
       }
@@ -440,7 +449,7 @@
       const total = tree.length;
       tree = tree.slice(0, tree.lastIndexOf('\n', maxChars)) + '\n(cut at ' + maxChars + ' of ' + total + ' characters; for the rest use find, a ref_id, or a larger max_chars)';
     }
-    if (!opts.quiet) for (const l of tree.split('\n')) given.add(l.trim());
+    if (!opts.quiet) for (const l of tree.split('\n')) given.add(news(l.trim()));
     return { ok: true, tree };
   }
 
