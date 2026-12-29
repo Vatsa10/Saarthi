@@ -190,7 +190,7 @@ final class ToolExecutor: ToolRunning {
             onStatus("Waiting for approval to run JavaScript")
             try await site(tab.host, "run JavaScript on \(tab.host ?? "")")
             let host = tab.host
-            guard await permissions.approveScript(host: host ?? "blank page", code: code) else { throw ToolError(message: "the user denied this script") }
+            guard await permissions.approveScript(host: host ?? "blank page", code: code) else { throw ToolError(message: refusal("this script")) }
             try Task.checkCancellation()
             guard tab.host == host else { throw ToolError(message: changed(tab)) }
             var value = ""
@@ -213,7 +213,11 @@ final class ToolExecutor: ToolRunning {
     private func site(_ host: String?, _ action: String) async throws {
         let ok = await permissions.allow(host: host, action: action)
         try Task.checkCancellation()
-        if !ok { throw ToolError(message: "the user denied access to \(host ?? "")") }
+        if !ok { throw ToolError(message: refusal("access to \(host ?? "")")) }
+    }
+
+    private func refusal(_ what: String) -> String {
+        permissions.unanswered ? "the user did not answer about \(what) in time, which counts as no; end your turn and say what you need" : "the user denied \(what)"
     }
 
     private func markRead(_ t: BrowserTab) { lastReadHost[t.id] = t.host }
@@ -244,7 +248,7 @@ final class ToolExecutor: ToolRunning {
         onStatus("Waiting for your approval")
         let ok = await permissions.approve(risk, host: host ?? "this page")
         try Task.checkCancellation()
-        if !ok { throw ToolError(message: "the user denied \"\(risk.name)\"") }
+        if !ok { throw ToolError(message: refusal("\"\(risk.name)\"")) }
         if t.host != host { throw ToolError(message: changed(t)) }
         return risk.token
     }

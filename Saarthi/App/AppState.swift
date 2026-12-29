@@ -13,6 +13,8 @@ final class AppState {
     var showSettings = false
     var confirmAuto = false
     @ObservationIgnored private let island = Island()
+    @ObservationIgnored private let questions: Questions
+    @ObservationIgnored private var inFront = true
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     /// A launch argument in debug builds; always nil in release builds.
@@ -63,15 +65,29 @@ final class AppState {
         box.loop = loop
         executor.onStatus = { [weak loop] in loop?.status = $0 }
         self.permissions = permissions
+        questions = Questions(permissions: permissions)
         self.loop = loop
         self.executor = executor
         loop.onState = { [weak self] state in
             UIApplication.shared.isIdleTimerDisabled = state == .running
             self?.showProgress()
         }
+        questions.install()
+        let mark = permissions.onCard
+        permissions.onCard = { [weak self] open in
+            mark(open)
+            self?.showProgress()
+            self?.ask()
+        }
         loop.onStatus = { [weak self] in self?.showProgress() }
         NotificationCenter.default.addObserver(forName: .stopTask, object: nil, queue: .main) { [weak loop] _ in MainActor.assumeIsolated { loop?.stop() } }
         loop.onKeyRejected = { [weak self] in self?.showSettings = true }
+    }
+
+    /// A question waits in the app; it is also a notification while the app is not in front.
+    private func ask() {
+        guard settings.askInNotifications else { return }
+        if let card = permissions.card, !inFront { questions.show(card) } else { questions.clear() }
     }
 
     private func showProgress() {
@@ -136,6 +152,8 @@ final class AppState {
     }
 
     func scenePhase(_ phase: ScenePhase) {
+        inFront = phase == .active
+        if phase != .inactive { ask() }
         switch phase {
         case .background:
             guard loop.isActive else { return }

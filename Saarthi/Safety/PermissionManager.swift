@@ -23,6 +23,10 @@ final class PermissionManager {
     private(set) var cardsShown = 0
     private(set) var alwaysHosts: Set<String>
 
+    /// Seconds until an open question counts as answered with no.
+    @ObservationIgnored var answerWithin = 90.0
+    /// The last question ended without an answer.
+    @ObservationIgnored private(set) var unanswered = false
     @ObservationIgnored private var continuation: CheckedContinuation<Answer, Never>?
     @ObservationIgnored private var taskHosts: Set<String> = []
     @ObservationIgnored private var planHosts: Set<String> = []
@@ -102,6 +106,7 @@ final class PermissionManager {
     var standingHosts: [String] { alwaysHosts.union(scriptHosts).sorted() }
 
     private func ask(_ kind: Card.Kind) async -> Answer {
+        unanswered = false
         if Task.isCancelled { return .deny }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { c in
@@ -109,8 +114,16 @@ final class PermissionManager {
                 if Task.isCancelled { c.resume(returning: .deny); return }
                 continuation = c
                 cardsShown += 1
-                card = Card(kind: kind)
+                let asked = Card(kind: kind)
+                card = asked
                 onCard(true)
+                let limit = answerWithin
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+                    guard let self, self.card?.id == asked.id else { return }
+                    self.unanswered = true
+                    self.answer(.deny)
+                }
                 if let next = scriptedAnswers.first {
                     if scriptedAnswers.count > 1 { scriptedAnswers.removeFirst() }
                     // Long enough for the step screenshot and for a watching person to see the card.

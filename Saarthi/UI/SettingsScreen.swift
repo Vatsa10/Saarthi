@@ -40,12 +40,15 @@ struct SettingsScreen: View {
                     })) {
                         ForEach(PermissionMode.allCases) { Text($0.title).tag($0) }
                     }
+                    Toggle("Ask in notifications", isOn: Binding(get: { settings.askInNotifications }, set: { on in
+                        if on { Task { settings.askInNotifications = await Questions.requestPermission() } } else { settings.askInNotifications = false }
+                    }))
                     Toggle("Allow JavaScript tool", isOn: $settings.allowJavaScript)
                     LabeledContent("Token budget") {
                         TextField("0", value: $settings.tokenBudget, format: .number).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     }
                 } header: { Text("Agent") } footer: {
-                    Text("The token budget is per task and counts cached tokens. 0 means no limit.")
+                    Text("With notifications on, you can answer Saarthi’s questions while you use another app. A question without an answer after 90 seconds counts as no. The token budget is per task and counts cached tokens. 0 means no limit.")
                 }
 
                 Section("Sites always allowed") {

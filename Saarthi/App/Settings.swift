@@ -14,6 +14,7 @@ final class Settings {
     /// Tokens per user message; 0 is unlimited.
     var tokenBudget: Int { didSet { defaults.set(tokenBudget, forKey: "tokenBudget") } }
     var autoConfirmed: Bool { didSet { defaults.set(autoConfirmed, forKey: "autoConfirmed") } }
+    var askInNotifications: Bool { didSet { defaults.set(askInNotifications, forKey: "askInNotifications") } }
     private(set) var hasKey = false
 
     @ObservationIgnored let baseURL: URL
@@ -25,6 +26,7 @@ final class Settings {
         allowJavaScript = defaults.bool(forKey: "allowJavaScript")
         tokenBudget = defaults.integer(forKey: "tokenBudget")
         autoConfirmed = defaults.bool(forKey: "autoConfirmed")
+        askInNotifications = defaults.bool(forKey: "askInNotifications")
         var base = URL(string: "https://api.anthropic.com")!
         var mock = false
         #if DEBUG

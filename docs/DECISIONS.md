@@ -49,3 +49,5 @@ Checked on 2026-12-29 against the Messages API documentation.
 - **Site cards inside a batch.** They ask about a site, not about something on a page, so they may still appear. Risk and script cards may not.
 - **Risk gate.** Switches and checkboxes are still checked, unlike in stardive: on the web "I agree" or "Subscribe" can act at once. Text fields and link labels of more than six words are not, but a link's address still is.
 - **Fallback model.** After one retry of an overloaded or rate-limited request, Sonnet falls back to Haiku, and Opus and Haiku to Sonnet, until `retry-after` has passed (60 seconds when it is missing). Network errors do not switch models.
+- **Ninety seconds.** Every question, in the app too, counts as no after 90 seconds. The model is told that nobody answered, not that the user refused.
+- **Notifications are off until turned on in Settings**, so that iOS asks for its permission only when the user wants them. Plans and scripts have no Allow button there, because they have to be read first.

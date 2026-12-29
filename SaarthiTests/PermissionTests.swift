@@ -81,4 +81,38 @@ final class PermissionTests: XCTestCase {
         XCTAssertFalse(app.loop.isActive)
         await app.newChat()
     }
+
+    func testNoAnswerCountsAsNo() async {
+        let p = PermissionManager(mode: .auto, defaults: freshDefaults())
+        p.answerWithin = 0.2
+        let ok = await p.approve(Risk(["category": "purchase", "name": "Pay", "token": "t"])!, host: "a.test")
+        XCTAssertFalse(ok)
+        XCTAssertTrue(p.unanswered)
+        XCTAssertNil(p.card)
+    }
+
+    func testNotificationAnswersOnlyItsOwnCard() async throws {
+        let p = PermissionManager(mode: .auto, defaults: freshDefaults()), q = Questions(permissions: p)
+        async let first = p.approve(Risk(["category": "send", "name": "Send", "token": "t"])!, host: "a.test")
+        try await eventually("card") { p.card != nil }
+        let id = p.card!.id.uuidString
+        q.handle(action: "com.apple.UNNotificationDefaultActionIdentifier", card: id)
+        XCTAssertNotNil(p.card, "opening the notification answers nothing")
+        q.handle(action: "allow", card: UUID().uuidString)
+        XCTAssertNotNil(p.card, "an old notification answers nothing")
+        q.handle(action: "allow", card: id)
+        let yes = await first
+        XCTAssertTrue(yes)
+        async let second = p.approve(Risk(["category": "send", "name": "Send", "token": "t"])!, host: "a.test")
+        try await eventually("card") { p.card != nil }
+        q.handle(action: "deny", card: p.card!.id.uuidString)
+        let no = await second
+        XCTAssertFalse(no)
+        async let script = p.approveScript(host: "a.test", code: "1")
+        try await eventually("card") { p.card != nil }
+        q.handle(action: "allow", card: p.card!.id.uuidString)
+        XCTAssertNotNil(p.card, "code must be read in the app")
+        p.answer(.deny)
+        _ = await script
+    }
 }
