@@ -75,7 +75,7 @@ final class PermissionManager {
     /// Code that reads what identifies the user, sends something out or presses things. "Always" on a site does not cover it.
     /// shortcut: looks for words, so code that hides them passes; the page's own code can do as much without us.
     static func touchesPrivate(_ code: String) -> Bool {
-        code.range(of: #"cookie|storage|indexeddb|password|credential|captcha|fetch|xmlhttp|sendbeacon|websocket|submit|click|dispatchevent|\.value\s*=[^=]|location|window\s*\.\s*open|eval|function\s*\(\s*["'`]|atob|fromcharcode|\\[ux]"#, options: [.regularExpression, .caseInsensitive]) != nil
+        code.range(of: #"cookie|storage|indexeddb|password|credential|captcha|fetch|xmlhttp|sendbeacon|websocket|submit|click|dispatchevent|\.value\s*=[^=]|location|window\s*\.\s*open|eval|function\s*\(\s*["'`]|atob|fromcharcode|\\[ux]|\bsrc\b|srcset|\.href\s*=[^=]|createelement|innerhtml|outerhtml|insertadjacent|import\s*\(|eventsource|worker|postmessage|setattribute|document\s*\[|window\s*\[|globalthis|navigator"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     func approveScript(host: String, code: String) async -> Bool {

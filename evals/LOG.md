@@ -184,3 +184,9 @@ Speed, the same 28 dev tasks, seconds in the app:
 ## Phase 4: Hands, live for the first time
 
 In the simulator with the real runner, Safari only. At first the app was ended by the system when it opened the microphone (`_ReportRPCTimeout` in the simulator's audio service); simulator builds now play silence instead. h3a (Wikipedia) passed, then failed when repeated, because Return needed an approval that nobody gives in a test. h3b (Hacker News) failed on a hidden address field and passed after the prompt said how to bring it back. So each task has passed once, 2 of 4 runs without the two that crashed.
+
+## Phase 5: the missing runs, order totals
+
+On ed4e0af, without retries: a1, f2, g1 3 of 3, so dev is 35 of 36 on that build over two days. Hold-out 8 of 8. o1, p1, p2, s4: 3 of 4; on o1 taps on the consent banner had no effect.
+
+Order totals (`evals/tasks/orders.json`, own pages): 64 past orders, 12 cancelled, two that look the same, in three layouts. Before the change `only_new` dropped the second of two equal orders. After it, 4 of 4, exact, in 23 to 35 seconds and $0.05 to $0.09. This is a copy made for the test. Nothing was run on a real account.

@@ -182,10 +182,17 @@
       if (el.type !== 'hidden' && (BUTTON_TYPES.has(el.type) || el.type === 'checkbox' || el.type === 'radio')) return false;
     } else if (!['textarea', 'select'].includes(tagOf(el)) && !editable(el)) return false;
     if (wasPassword.has(el)) return true;
+    // Dots in place of letters, drawn by style; and a row of boxes for one digit each.
+    if (!/^(none|)$/.test(styleOf(el).webkitTextSecurity || '')) return true;
+    if (el.maxLength === 1 && (/^(tel|number)$/.test(el.type) || /numeric|decimal/.test(el.getAttribute('inputmode') || '')) && codeBoxes(el).length >= 4) return true;
     const ac = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
     if (ac.some(a => /^(cc-.*|one-time-code|current-password|new-password)$/.test(a))) return true;
     if (/pass(word|wd)|cvv|cvc|card.?num|otp|one.?time/i.test((el.getAttribute('name') || '') + ' ' + el.id)) return true;
-    return /\b(password|passcode|otp|cvv|cvc|card number|one[- ]time|(verification|security) code)\b/i.test(nameOf(el));
+    const says = nameOf(el) + ' | ' + (el.placeholder || '');
+    if (/पासवर्ड|ओटीपी|गुप्त/.test(says)) return true;
+    // In India "PIN" is also the postal code.
+    if (/\b(upi|atm|mpin|t?pin)\b/i.test(says) && /\bm?t?pin\b/i.test(says) && !/pin ?code|postal|zip|area|city|deliver|locality/i.test(says + ' ' + (el.getAttribute('name') || '') + ' ' + el.id)) return true;
+    return /\b(password|passcode|otp|cvv|cvc|card number|one[- ]time|(verification|security) code)\b/i.test(says);
   }
 
   function isHumanCheck(el) {
@@ -297,6 +304,14 @@
     return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
   }
 
+  // Seen by the user: with a size, and not see-through itself or through what holds it.
+  function seen(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4 || !visible(el)) return false;
+    for (let n = el, i = 0; n && n.nodeType === 1 && i < 3; n = parentOf(n), i++) if (parseFloat(styleOf(n).opacity) === 0) return false;
+    return !/rect\(0|inset\(50%|inset\(100%/.test(styleOf(el).clip + ' ' + styleOf(el).clipPath);
+  }
+
   // A drawn menu keeps its real field unseen, or a few pixels wide, inside the box people press.
   function menuBox(el) {
     if (tagOf(el) !== 'input' || roleOf(el) !== 'combobox') return null;
@@ -321,6 +336,32 @@
   }
 
   // ---- Tree --------------------------------------------------------------
+  // A long name is cut, often just before the price.
+  function cutPrices(el, name) {
+    const full = (el.textContent || '').replace(/\s+/g, ' ');
+    if (full.length <= 100 || full.length > 3000) return '';
+    return [...new Set(full.match(/(?:[₹$€£¥]|\b(?:rs\.?|inr|usd|eur|gbp)) ?\d[\d.,]*\d|[₹$€£¥] ?\d/gi) || [])].filter(p => !name.includes(p)).slice(0, 3).join(' | ');
+  }
+  // Fields a form refused to send. The browser shows its reason in a bubble that is not part of the page.
+  const refused = new WeakSet();
+  document.addEventListener('invalid', e => { const t = e.composedPath()[0]; if (t && t.nodeType === 1) refused.add(t); }, true);
+  // Why the page does not accept what is in a field; null when it does, or has not said so.
+  function rejected(el) {
+    const aria = el.getAttribute('aria-invalid');
+    if (!(aria && aria !== 'false') && !(refused.has(el) && el.validity && !el.validity.valid)) return null;
+    const ids = (el.getAttribute('aria-errormessage') || el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    const said = clean(ids.map(id => { const n = el.ownerDocument.getElementById(id); return n ? textOf(n) : ''; }).join(' '), 120);
+    return said || clean(el.validationMessage || '', 120);
+  }
+  function formErrors() {
+    const out = [];
+    for (const el of document.querySelectorAll('input, select, textarea, [aria-invalid]')) {
+      const why = out.length < 8 && visible(el) ? rejected(el) : null;
+      if (why !== null) out.push(label(el) + ' [' + refFor(el) + ']' + (why ? ': ' + why : ''));
+    }
+    return { ok: true, text: out.join('\n') };
+  }
+
   function describeLine(el, role, interactive) {
     const box = menuBox(el);
     const name = nameOf(el) || (box ? labelBefore(box) : '');
@@ -336,7 +377,16 @@
       if (isSensitive(el)) line += ' sensitive filled=' + (raw ? 'yes' : 'no');
       else if (raw) line += ' value=' + quote(clean(raw));
     }
-    if (el.checked === true || el.getAttribute('aria-checked') === 'true') line += ' checked';
+    if (tagOf(el) === 'input' && (WANTS[el.type] || /^(file|email|tel|url)$/.test(el.type))) line += ' type=' + el.type + (WANTS[el.type] ? ' wants=' + quote(WANTS[el.type]) : '');
+    if (/^(input|textarea|select)$/.test(tagOf(el))) {
+      if (el.required || el.getAttribute('aria-required') === 'true') line += ' required';
+      for (const a of ['min', 'max', 'step']) if (tagOf(el) === 'input' && el.getAttribute(a)) line += ' ' + a + '=' + clean(el.getAttribute(a), 30);
+      const bad = rejected(el);
+      if (bad !== null) line += ' invalid' + (bad ? '=' + quote(bad) : '');
+    }
+    const cost = role === 'link' || role === 'button' ? cutPrices(el, name) : '';
+    if (cost) line += ' price=' + quote(cost);
+    if (el.checked === true || el.getAttribute('aria-checked') === 'true') line += ' checked' + (el.defaultChecked === true ? ' (by the page)' : '');
     if (el.getAttribute('aria-selected') === 'true') line += ' selected';
     if (el.getAttribute('aria-expanded')) line += ' expanded=' + el.getAttribute('aria-expanded');
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') line += ' disabled';
@@ -390,6 +440,10 @@
     if (el.id === OVERLAY_ID || /^(script|style|noscript|template|head|option|optgroup)$/.test(tag)) return [];
     const s = styleOf(el);
     if (s.display !== 'none' && s.visibility !== 'hidden' && !el.hasAttribute('inert') && !el.disabled && menuBox(el)) return [{ line: describeLine(el, 'combobox', true), kids: [] }];
+    // A drawn tick box keeps the real one unseen; its label is what people press.
+    const tick = tag === 'label' && el.control;
+    if (tick && /^(checkbox|radio)$/.test(tick.type) && !seen(tick) && s.display !== 'none' && s.visibility !== 'hidden' && !marked(el) && el.getBoundingClientRect().width > 0)
+      return [{ line: describeLine(tick, roleOf(tick), true).replace(/\[ref_\d+\]/, '[' + refFor(el) + ']'), kids: build(el, all, true).filter(k => /^link /.test(k.line)) }];
     if (s.display === 'none' || parseFloat(s.opacity) === 0 || el.hasAttribute('inert')) return [];
     if (marked(el) && !shownAnyway.has(el)) return [...layers].filter(l => l !== el && contains(el, l)).flatMap(l => element(l, all, inControl));
     const r = el.getBoundingClientRect();
@@ -424,11 +478,15 @@
   }
 
   const NS = { version: 1 };
+  // A label cut in the middle of an emoji leaves half a character, and then the app cannot read any of the answer.
+  // Text in the invisible tag characters is never seen by the user, and only the app writes <system-reminder>.
+  const pack = v => JSON.stringify(v, (k, x) => typeof x === 'string' ? x.replace(/[\u{E0000}-\u{E007F}]/gu, '').replace(/<(\/?\s*system-reminder)/gi, '‹$1') : x)
+    .replace(/\\(?:ud[89a-f][0-9a-f]{2}|.)/g, m => /^\\ud[89a-f]/.test(m) ? '\ufffd' : m);
   const json = fn => (...args) => {
     try {
       const v = fn(...args);
-      return v && typeof v.then === 'function' ? v.then(JSON.stringify, e => JSON.stringify({ ok: false, error: String(e) })) : JSON.stringify(v);
-    } catch (e) { return JSON.stringify({ ok: false, error: String(e) }); }
+      return v && typeof v.then === 'function' ? v.then(pack, e => pack({ ok: false, error: String(e) })) : pack(v);
+    } catch (e) { return pack({ ok: false, error: String(e) }); }
   };
 
   // Lines the model has already been given, to tell what is new after an action.
@@ -552,7 +610,7 @@
   function risk(el) {
     for (let t = actionable(el); t; t = closest(parentOf(t), isInteractive)) {
       const r = riskOne(t);
-      if (r) return r;
+      if (r) return { ...r, detail: stake(t, r) };
     }
     return null;
   }
@@ -599,13 +657,28 @@
     }
     // Chat boxes send on Enter without a form.
     if ((editable(el) || tagOf(el) === 'textarea') && /\b(message|reply|comment|chat|post|tweet)\b/i.test(nameOf(el) + ' ' + (el.getAttribute('data-placeholder') || '')))
-      return { category: 'send', name: nameOf(el) };
+      return { category: 'send', name: nameOf(el), detail: clean('value' in el ? el.value : el.textContent, 300) };
     return null;
   }
-  const token = r => r ? r.category + '|' + r.name : null;
+  // The amount to pay beside a button, or the text it would send. The user sees it on the card, and the approval holds for it alone.
+  function stake(el, r) {
+    const t = actionable(el), form = t.form || closest(t, n => tagOf(n) === 'form');
+    if (r.category === 'send') {
+      const f = [...(form || document).querySelectorAll('textarea, [contenteditable=""], [contenteditable=true]')].filter(n => visible(n) && !isSensitive(n)).map(n => clean('value' in n ? n.value : n.textContent, 300)).filter(Boolean);
+      return f.length === 1 ? f[0] : '';
+    }
+    if (r.category !== 'purchase') return '';
+    for (let i = 0, n = t; i < 8 && (n = parentOf(n)) && tagOf(n) !== 'body'; i++) {
+      const lines = (n.innerText || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const at = lines.findIndex(l => TOTAL.test(l) && !/subtotal/i.test(l) && (MONEY.test(l) || MONEY.test(lines[lines.indexOf(l) + 1] || '')));
+      if (at >= 0) return clean(MONEY.test(lines[at]) ? lines[at] : lines[at] + ' ' + lines[at + 1], 80);
+    }
+    return '';
+  }
+  const token = r => r ? r.category + '|' + r.name + '|' + (r.detail || '') : null;
   // The approval is checked in the same turn as the click, so the page cannot
   // swap the target while the card is on screen.
-  const unapproved = (r, approved) => r && token(r) !== approved ? { ok: false, needsApproval: true, category: r.category, name: r.name, token: token(r) } : null;
+  const unapproved = (r, approved) => r && token(r) !== approved ? { ok: false, needsApproval: true, category: r.category, name: r.name, detail: r.detail || '', token: token(r) } : null;
 
   // ---- Actions -----------------------------------------------------------
   function active() {
@@ -645,27 +718,43 @@
     fire(el, 'move', null, true);
   }
 
+  // Galleries, sliders and some buttons for phones listen for touches alone. False when the page took the touch for itself.
+  function touch(node, type, x, y) {
+    try {
+      const o = frameOffset(node), t = new Touch({ identifier: 1, target: node, clientX: x - o.x, clientY: y - o.y, pageX: x - o.x + scrollX, pageY: y - o.y + scrollY });
+      const on = type === 'touchend' ? [] : [t];
+      return node.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: on, targetTouches: on, changedTouches: [t] }));
+    } catch (e) { return true; /* no touch events here */ }
+  }
+
   function press(el, x, y, hold) {
     const o = frameOffset(el);
     const init = { bubbles: true, cancelable: true, composed: true, clientX: x - o.x, clientY: y - o.y, view: el.ownerDocument.defaultView, button: 0 };
     const pointer = { ...init, pointerId: 1, pointerType: 'touch', isPrimary: true };
     moveOnto(el, init, pointer);
     el.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
-    const moves = el.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
-    const f = moves && closest(el, n => typeof n.focus === 'function' && natively(n));
-    if (f) { quietKeyboard(f); f.focus({ preventScroll: true }); }
-    // A page that cancels the press keeps the focus where it put it: drawn menus close when their field loses it.
-    else if (moves) { const a = active(); if (a) a.blur(); }
+    // As a real tap does: the touch comes first, and a page that takes it gets no mouse events and no click.
+    let taken = !touch(el, 'touchstart', x, y);
+    const down = () => {
+      const moves = el.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
+      const f = moves && closest(el, n => typeof n.focus === 'function' && natively(n));
+      if (f) { quietKeyboard(f); f.focus({ preventScroll: true }); }
+      // A page that cancels the press keeps the focus where it put it: drawn menus close when their field loses it.
+      else if (moves) { const a = active(); if (a) a.blur(); }
+    };
+    if (hold) down();
     const up = () => {
       el.dispatchEvent(new PointerEvent('pointerup', pointer));
-      el.dispatchEvent(new MouseEvent('mouseup', init));
-      return init;
+      taken = !touch(el, 'touchend', x, y) || taken;
+      if (!hold && !taken) down();
+      if (hold || !taken) el.dispatchEvent(new MouseEvent('mouseup', init));
+      return { ...init, taken };
     };
     return hold ? hold(init).then(up) : up();
   }
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // el.click() would report the place as (0, 0), and pages that draw or place things need the real one.
-  const activate = (el, init) => el.dispatchEvent(new MouseEvent('click', { ...init, detail: 1 }));
+  const activate = (el, { taken, ...init }) => taken || el.dispatchEvent(new MouseEvent('click', { ...init, detail: 1 }));
 
   function click(target, kind, approved, seconds) {
     const { el, err } = resolve(target);
@@ -676,7 +765,7 @@
       el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const cover = coveredBy(el);
       if (cover) return { ok: false, error: 'covered by ' + cover };
-      if (el.disabled) return { ok: false, error: label(el) + ' is disabled' };
+      if (el.matches(':disabled')) return { ok: false, error: label(el) + ' is disabled; something else has to be filled in or chosen first' };
     }
     const ask = unapproved(risk(el), approved);
     if (ask) return ask;
@@ -724,14 +813,27 @@
   const inputEvent = (el, data, inputType = 'insertText') => el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data, inputType }));
   const key = (el, type, k, extra) => el.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, composed: true, key: k, ...extra }));
 
+  function isCardNumber(text) {
+    return (String(text).match(/\d(?:[ -]?\d){12,18}/g) || []).some(m => {
+      const d = m.replace(/\D/g, '').split('').reverse().map(Number);
+      return new Set(d).size > 1 && d.reduce((n, x, i) => n + (i % 2 ? (x * 2 > 9 ? x * 2 - 9 : x * 2) : x), 0) % 10 === 0;
+    });
+  }
+  const WANTS = { date: 'YYYY-MM-DD', time: 'HH:MM', 'datetime-local': 'YYYY-MM-DDTHH:MM', month: 'YYYY-MM', week: 'YYYY-Www', number: 'a plain number', color: '#rrggbb' };
   function insert(el, text, clear) {
+    if (isCardNumber(text)) return SECRET;
     quietKeyboard(el);
     el.focus({ preventScroll: true });
     if (editable(el)) {
       const doc = el.ownerDocument;
       if (clear) doc.execCommand('selectAll');
+      else { const sel = doc.getSelection(); if (!sel.rangeCount || !contains(el, sel.anchorNode)) { sel.selectAllChildren(el); sel.collapseToEnd(); } }
       const before = el.textContent;
       if (!doc.execCommand('insertText', false, text) || (text && el.textContent === before)) {
+        // Editors with their own model take a paste; writing into them breaks that model.
+        try { const d = new DataTransfer(); d.setData('text/plain', text); el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: d })); } catch (e) { /* no paste here */ }
+      }
+      if (text && el.textContent === before) {
         el.textContent = clear ? text : before + text;
         inputEvent(el, text);
       }
@@ -749,6 +851,7 @@
       key(el, 'keyup', ch);
     }
     fire(el, 'change');
+    if (text && !el.value && WANTS[el.type]) return { ok: false, error: label(el) + ' did not take ' + quote(clean(text, 40)) + '; it wants ' + WANTS[el.type] };
     return { ok: true, value: clean(el.value) };
   }
 
@@ -763,8 +866,9 @@
   }
 
   function formInput(ref, value, approved) {
-    const el = byRef(ref);
+    let el = byRef(ref);
     if (!el) return STALE;
+    if (tagOf(el) === 'label' && el.control) el = el.control;
     if (isSensitive(el)) return SECRET;
     if (isHumanCheck(el)) return HUMAN;
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
@@ -889,16 +993,8 @@
     node.dispatchEvent(new PointerEvent('pointerdown', { ...at(node, p.x, p.y), ...finger }));
     node.dispatchEvent(new MouseEvent('mousedown', at(node, p.x, p.y)));
     const carried = source && dnd(source, 'dragstart', p.x, p.y);
-    // Galleries and sliders for phones often listen for touches alone.
-    const touch = (type, x, y) => {
-      try {
-        const o = frameOffset(node), t = new Touch({ identifier: 1, target: node, clientX: x - o.x, clientY: y - o.y, pageX: x - o.x + scrollX, pageY: y - o.y + scrollY });
-        const on = type === 'touchend' ? [] : [t];
-        node.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: on, targetTouches: on, changedTouches: [t] }));
-      } catch (e) { /* no touch events here */ }
-    };
     const before = mutations;
-    if (!carried) touch('touchstart', p.x, p.y);
+    if (!carried) touch(node, 'touchstart', p.x, p.y);
     let over = node;
     for (let i = 1; i <= 12; i++) {
       await sleep(20);
@@ -911,7 +1007,7 @@
         // A touch pointer stays with the element where it went down.
         (node.isConnected ? node : hit).dispatchEvent(new PointerEvent('pointermove', { ...at(node, x, y), ...finger }));
         hit.dispatchEvent(new MouseEvent('mousemove', at(hit, x, y)));
-        touch('touchmove', x, y);
+        touch(node, 'touchmove', x, y);
       }
       over = hit;
     }
@@ -919,7 +1015,7 @@
     else {
       (node.isConnected ? node : over).dispatchEvent(new PointerEvent('pointerup', { ...at(node, q.x, q.y), ...finger, buttons: 0 }));
       over.dispatchEvent(new MouseEvent('mouseup', { ...at(over, q.x, q.y), buttons: 0 }));
-      touch('touchend', q.x, q.y);
+      touch(node, 'touchend', q.x, q.y);
       await sleep(50);
       // A finger also moves a strip that scrolls by itself, which made-up events do not. The page as a whole has its own action.
       const strip = mutations === before && closest(node, n => n !== document.body && n !== document.documentElement &&
@@ -1051,35 +1147,60 @@
   }
   // Only the lines around the asked words: a label often stands on the line before its value.
   function passages(text, words) {
-    const lines = text.split('\n'), keep = new Set(), absent = [];
+    const lines = text.split('\n'), keep = new Set(), absent = [], more = [];
     for (const w of words) {
       let n = 0;
-      for (let i = 0; i < lines.length && n < 6; i++) {
+      for (let i = 0; i < lines.length; i++) {
         if (!lines[i].toLowerCase().includes(w.toLowerCase())) continue;
-        n++;
+        if (++n > 6) continue;
         for (let k = Math.max(0, i - 1); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k);
       }
       if (!n) absent.push(quote(w));
+      if (n > 6) more.push(quote(w) + ' is on ' + n + ' lines');
     }
     let out = '', last = -1;
     for (const i of [...keep].sort((a, b) => a - b)) { out += (i > last + 1 ? '...\n' : '') + clean(lines[i], 300) + '\n'; last = i; }
+    if (more.length) out += '(only the first 6 places are shown: ' + more.join(', ') + '. To count or add up, read the page without look_for)\n';
     if (absent.length) out += '(not in the text shown on the page: ' + absent.join(', ') + '. It may use other words, or keep them in a part that opens on a press.)';
     return out.trim();
   }
 
-  // The lines of this document the model has been given, for a reading of only what a list has gained.
-  let linesGiven = new Set();
-  function newLines(text) {
-    const lines = text.split('\n');
-    // A price or a time that repeats says nothing alone, so a new line brings the few short ones after it.
-    const out = [];
-    let left = 0, run = 0;
-    for (const l of lines) {
-      if (!linesGiven.has(l)) { out.push(l); run = 4; }
-      else if (run > 0 && l.length <= 30) { out.push(l); run--; }
-      else { left++; run = 0; }
+  // The lines the model was given at its last reading, for a reading of only what a list has gained.
+  let lastRead = [];
+  // The positions of the lines that are new. Two entries of a list can look the same, so lines are compared in order and never by their text alone:
+  // an entry that is left out without a word makes a count or a sum wrong.
+  function newLines(lines) {
+    const all = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
+    let a = 0, x = lastRead.length, y = lines.length;
+    while (a < x && a < y && lastRead[a] === lines[a]) a++;
+    while (x > a && y > a && lastRead[x - 1] === lines[y - 1]) { x--; y--; }
+    const old = lastRead.slice(a, x), now = lines.slice(a, y);
+    if (!old.length) return all(a, y);
+    // A list that drops what has left the screen: the end of the last reading is the start of this one.
+    for (let k = Math.min(old.length, now.length); k > 2; k--) {
+      let same = 0;
+      while (same < k && old[old.length - k + same] === now[same]) same++;
+      if (same === k) return all(a + k, y);
     }
-    return out.length ? out.join('\n') + (left ? '\n(' + left + ' lines left out: you have read them)' : '') : '(nothing new since your last reading)';
+    if (old.length * now.length > 9e6) return all(a, y);
+    // Changes in several places: the longest common sequence of lines is what was there before.
+    const w = now.length + 1, t = new Uint16Array((old.length + 1) * w);
+    for (let i = old.length - 1; i >= 0; i--) for (let j = now.length - 1; j >= 0; j--)
+      t[i * w + j] = old[i] === now[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+    const fresh = new Set();
+    for (let i = 0, j = 0; j < now.length;) {
+      if (i < old.length && old[i] === now[j]) { i++; j++; }
+      else if (i < old.length && t[(i + 1) * w + j] >= t[i * w + j + 1]) i++;
+      else fresh.add(a + j++);
+    }
+    // A price or a time that repeats says nothing alone, so a new line brings the few short ones after it.
+    let run = 0;
+    for (let k = a; k < y; k++) {
+      if (fresh.has(k)) run = 4;
+      else if (run > 0 && lines[k].length <= 30) { fresh.add(k); run--; }
+      else run = 0;
+    }
+    return [...fresh].sort((p, q) => p - q);
   }
 
   function pageText(maxChars = 12000, lookFor = [], onlyNew = false) {
@@ -1095,19 +1216,29 @@
     if (text.length < 40 || text.length < whole.length / 4) text = whole;
     const words = lookFor.map(w => clean(w)).filter(Boolean);
     if (words.length) text = passages(whole, words);
-    const read = text;
-    if (onlyNew && !words.length && linesGiven.size) text = newLines(text);
-    const total = text.length;
-    if (total > maxChars) text = text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + total + ' characters)';
-    // Lines behind the cut were not given.
-    if (!words.length) for (const l of (total > maxChars ? text.slice(0, maxChars) : read).split('\n')) linesGiven.add(l);
+    if (words.length) return { ok: true, title: document.title, url: location.href, text: text.length > maxChars ? text.slice(0, maxChars) + '\n(cut at ' + maxChars + ' of ' + text.length + ' characters)' : text };
+    const lines = text.split('\n'), fresh = onlyNew && lastRead.length ? newLines(lines) : null;
+    const show = fresh || lines.map((_, k) => k), total = show.reduce((n, k) => n + lines[k].length + 1, -1);
+    let out = show.map(k => lines[k]).join('\n'), end = lines.length;
+    if (total > maxChars) {
+      out = out.slice(0, maxChars);
+      // What is behind the cut was not given, and the next reading of what is new starts there.
+      end = show[out.split('\n').length - 1];
+      out += '\n(cut at ' + maxChars + ' of ' + total + ' characters; only_new returns the rest)';
+    }
+    if (fresh) {
+      const left = lines.length - fresh.length;
+      out = fresh.length ? out + (left ? '\n(' + left + ' lines left out: you have read them)' : '') : '(nothing new since your last reading)';
+    }
+    lastRead = lines.slice(0, end);
+    text = out;
     return { ok: true, title: document.title, url: location.href, text };
   }
 
   // Choices, and links that only load another page: the rules and the check of every navigation cover these, so no second opinion is asked.
   function plainPress(t) {
     const role = roleOf(t);
-    if (/^(checkbox|radio|option|tab|combobox)$/.test(role)) return true;
+    if (/^(checkbox|radio|option|tab|combobox)$/.test(role)) return !/(^|[/._-])(account|settings?|privacy|security|preferences|profile)([/._-]|$)/i.test(location.pathname);
     if (tagOf(t) !== 'a' || role !== 'link' || t.hasAttribute('onclick') || textOf(t).length < 3) return false;
     try { const u = new URL(t.getAttribute('href'), location.href); return /^https?:$/.test(u.protocol) && u.origin + u.pathname + u.search !== location.origin + location.pathname + location.search; }
     catch (e) { return false; }
@@ -1140,6 +1271,21 @@
     ].filter(p => p[1]).map(p => p[0] + ': ' + p[1]).join('\n');
     return { ok: true, plain: plainPress(t), key: said, text: said };
   }
+
+  // Codes and card numbers that the user has typed stay out of pictures.
+  let veiled = [];
+  function veil(on) {
+    for (const [el, old, how] of veiled) old ? el.style.setProperty('-webkit-text-security', old, how) : el.style.removeProperty('-webkit-text-security');
+    veiled = [];
+    if (on) for (const doc of [document, ...[...document.querySelectorAll('iframe')].map(frameDoc).filter(Boolean)]) for (const el of doc.querySelectorAll('input, textarea')) {
+      if (!el.value || el.type === 'password' || !isSensitive(el)) continue;
+      veiled.push([el, el.style.getPropertyValue('-webkit-text-security'), el.style.getPropertyPriority('-webkit-text-security')]);
+      el.style.setProperty('-webkit-text-security', 'disc', 'important');
+      wasPassword.add(el);
+    }
+    return { ok: true, count: veiled.length };
+  }
+  const secrets = () => ({ ok: true, found: [...document.querySelectorAll('input, textarea')].some(el => visible(el) && isSensitive(el)) });
 
   // Enough of the page to say what kind it is.
   function brief() {
@@ -1201,11 +1347,14 @@
     rectOf: json(ref => { const el = byRef(ref); return el ? { ok: true, ...rect(el) } : STALE; }),
     describe: json(ref => { const el = byRef(ref); return el ? { ok: true, ...info(el) } : STALE; }),
     describeActive: json(() => { const el = active(); return el ? { ok: true, ...info(el) } : { ok: false, error: 'no field is focused; click the field first' }; }),
-    riskOf: json(target => { const { el, err } = resolve(target); if (err) return err; const r = risk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : nameOf(actionable(el)), token: token(r) }; }),
+    riskOf: json(target => { const { el, err } = resolve(target); if (err) return err; const r = risk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : nameOf(actionable(el)), detail: r ? r.detail || '' : '', token: token(r) }; }),
     pressContext: json(pressContext),
     brief: json(brief),
+    formErrors: json(formErrors),
+    veil: json(veil),
+    secrets: json(secrets),
     urlRisk: json(url => ({ ok: true, category: urlRisk(url) })),
-    riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', token: token(r || null) }; }),
+    riskOfEnter: json(() => { const el = active(); const r = el && enterRisk(el); return { ok: true, category: r ? r.category : null, name: r ? r.name : '', detail: r ? r.detail || '' : '', token: token(r || null) }; }),
     // Nothing came for this long, and nothing on the screen says that something is still loading.
     idleMs: json(() => {
       const signs = '[aria-busy="true"],[role="progressbar"],progress,[class*="spinner" i],[class*="loader" i],[class*="loading" i],[class*="skeleton" i],[class*="shimmer" i]';

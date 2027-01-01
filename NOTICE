@@ -18,6 +18,8 @@ These projects were read for reference while designing the page script and brows
 - agent-browser-kit (github.com/adrum/agent-browser-kit)
 - BareBonesBrowser (github.com/duckduckgo/BareBonesBrowser), Apache License 2.0
 - Marionette (github.com/LinusU/Marionette)
+- Qutai (github.com/sonsuzdongu/qutai), Apache License 2.0. Ideas written anew here: checking addresses for the user's details, covering
+  codes in pictures, touch events with a tap, reasons for refused form fields, prices cut from long names, approvals that show the amount.
 
 Ideas in the browser part that came from stardive, firedive and mobile-dive (https://github.com/PallavAg/mobile-dive), with code
 written for this project: several actions from one reading, the page handed back with an action, the sharper risk gate, refusing stale

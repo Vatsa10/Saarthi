@@ -69,6 +69,8 @@ final class AppState {
         executor.decisions = decisions
         self.decisions = decisions
         executor.savedPhone = { settings.phone }
+        tabs.agentIsWorking = { box.loop?.state == .running }
+        executor.userTexts = { box.loop?.chat.userTexts ?? [] }
         executor.savePhone = { settings.phone = $0 }
         executor.javascriptEnabled = { settings.allowJavaScript }
         let hands = HandsExecutor(permissions: permissions, apps: handsApps)

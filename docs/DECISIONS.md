@@ -135,3 +135,18 @@ The user raised the token limits: stop and report at 50M, and never past 60M. Th
 - **Equal calls planned in one reply count as one try** in the loop guard, because the model has not seen the first result yet. Once a page no longer moves, the rest of a row of scrolls is not run. Repeats in later replies count as before, and the run ends at six.
 - **A run that the loop guard ends still answers** from what it has, and is marked as failed.
 - **The compaction limit stays at 80,000 tokens** and effort at medium; 40,000 and low were measured and gave no gain.
+
+## Lists, order totals and ideas from Qutai (2027-01-02)
+
+Qutai (github.com/sonsuzdongu/qutai, Apache 2.0) is an AI browser for iOS and Android. Its agent, page script, design record and tests were read and compared with this app. No code was copied.
+
+- **`only_new` compares lines in order, not by their text.** Before, two orders that look the same counted as one, so a total could be too low without a word. When the changes are too many to compare, everything is returned.
+- **`calculate`** adds up with exact decimals and says how many numbers went in.
+- **A tap also sends touch events.** A page that takes the touch for itself gets no click, as with a finger.
+- **Questions from a page (`confirm`)** were always answered no, so "Cancel order?" could never be finished. Now the agent may ask for OK with the exact text; the user sees that text on a card each time, and it holds for one click.
+- **An approval holds for what the card showed**: the total beside a pay button, or the text that would be sent. If it changes, the user is asked again.
+- **Addresses the model writes are checked** in every mode for the user's number, long numbers, mail addresses and codes from their messages, and codes read on other sites. Sites the user named or had open may get them; others need a yes. Links a page wrote itself are not checked.
+- **Codes and card numbers are covered in screenshots**, card numbers are never typed into any field, and scripts do not run on pages with a secret field.
+- **Scripts that could send something out** (images, new elements, hidden names) ask each time, also on a site set to "Always".
+- **Links to other apps** (UPI, phone) open after a question when the user presses them. The agent never opens one.
+- **Left out on purpose:** a newer Safari version in the user agent, because the rule for this project is not to change it; memory, contacts, calendar, credits and image editing, because nobody asked for them.

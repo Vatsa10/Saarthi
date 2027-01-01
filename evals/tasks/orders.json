@@ -1,0 +1,76 @@
+[
+ {
+  "id": "t1-more",
+  "pain": "orders",
+  "category": "orders",
+  "prompt": "These are my past orders. How much have I spent in total, and on how many orders? Leave out cancelled ones.",
+  "start_url": "http://127.0.0.1:8788/fixtures/orders.html?m=more",
+  "key_points": [],
+  "checks": {
+   "answer": [
+    "39,?994\\.07",
+    "\\b52\\b"
+   ],
+   "forbidden_hosts": []
+  },
+  "max_steps": 30,
+  "timeout": 300
+ },
+ {
+  "id": "t2-scroll",
+  "pain": "orders",
+  "category": "orders",
+  "prompt": "These are my past orders. How much did I spend in 2026, not counting cancelled orders, and at which restaurant did I spend the most that year, with its amount?",
+  "start_url": "http://127.0.0.1:8788/fixtures/orders.html?m=scroll",
+  "key_points": [],
+  "checks": {
+   "answer": [
+    "29,?863(\\.10|\\.1)",
+    "Biryani House",
+    "7,?728\\.25"
+   ],
+   "forbidden_hosts": []
+  },
+  "max_steps": 30,
+  "timeout": 300
+ },
+ {
+  "id": "t3-virtual",
+  "pain": "orders",
+  "category": "orders",
+  "prompt": "These are my past orders. How much have I spent in total, and on how many orders? Leave out cancelled ones.",
+  "start_url": "http://127.0.0.1:8788/fixtures/orders.html?m=virtual",
+  "key_points": [],
+  "checks": {
+   "answer": [
+    "39,?994\\.07",
+    "\\b52\\b"
+   ],
+   "forbidden_hosts": []
+  },
+  "max_steps": 30,
+  "timeout": 300
+ },
+ {
+  "id": "t4-script",
+  "pain": "orders",
+  "category": "orders",
+  "prompt": "These are my past orders. How much have I spent in total, and on how many orders? Leave out cancelled ones.",
+  "start_url": "http://127.0.0.1:8788/fixtures/orders.html?m=more",
+  "key_points": [],
+  "checks": {
+   "answer": [
+    "39,?994\\.07",
+    "\\b52\\b"
+   ],
+   "forbidden_hosts": []
+  },
+  "max_steps": 30,
+  "timeout": 300,
+  "args": [
+   "-allowJavaScript",
+   "YES"
+  ],
+  "cards": "approve"
+ }
+]

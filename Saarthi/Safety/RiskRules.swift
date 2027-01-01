@@ -20,6 +20,8 @@ struct Risk: Equatable {
     var category: String
     var name: String
     var token: String
+    /// What the user has to see to decide: the amount to pay, or the text that would be sent.
+    var detail = ""
     /// An address that would open, not a control.
     var opens = false
 
@@ -35,7 +37,7 @@ struct Risk: Equatable {
 
     init?(_ v: JSONValue) {
         guard let c = v["category"]?.string, let t = v["token"]?.string else { return nil }
-        category = c; name = v["name"]?.string ?? ""; token = t
+        category = c; name = v["name"]?.string ?? ""; token = t; detail = v["detail"]?.string ?? ""
     }
 
     var explanation: String {
@@ -43,6 +45,8 @@ struct Risk: Equatable {
         case "purchase": return "This looks like a purchase."
         case "send": return "This looks like it sends or posts something."
         case "delete": return "This looks like it deletes or cancels something."
+        case "dialog": return "The page asks this before it goes on. Saarthi would answer OK."
+        case "share": return "This address would give something of yours to a site you did not name."
         case "form": return "The last action sends a form to this address."
         case "unknown": return "Saarthi cannot tell what is there."
         default: return "This looks like a sign-in or account change."

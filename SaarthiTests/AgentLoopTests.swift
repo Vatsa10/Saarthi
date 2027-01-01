@@ -227,6 +227,14 @@ final class AgentLoopTests: XCTestCase {
         XCTAssertEqual(StubProtocol.requests[2], big, "it does not try again")
     }
 
+    func testCalculatorIsExactAndRefusesAnythingElse() throws {
+        XCTAssertEqual(try Calculator.run("0.1 + 0.2").value, Decimal(string: "0.3"))
+        let r = try Calculator.run("1,249.50 + 99 - (2 * 3) / 4")
+        XCTAssertEqual(r.value, Decimal(string: "1347")); XCTAssertEqual(r.numbers, 5)
+        XCTAssertEqual(try Calculator.run("-(2+3)*2").value, -10)
+        for bad in ["", "1/0", "2+", "(1", "1..2", "alert(1)", "₹5", "1 2)"] { XCTAssertThrowsError(try Calculator.run(bad), bad) }
+    }
+
     func testGzipIsRead() throws {
         // The check value of this text, as gzip(1) writes it, and the length.
         let z = try XCTUnwrap(Data("hello".utf8).gzipped)

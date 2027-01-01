@@ -12,6 +12,13 @@ final class TabManager {
     @ObservationIgnored var agentIsActing = false
     /// The click behind the current action was already approved on a card.
     @ObservationIgnored var actionApproved = false
+    /// True during a whole task, also between actions.
+    @ObservationIgnored var agentIsWorking: () -> Bool = { false }
+    /// A page question that the user has agreed to answer with OK, for the next click only.
+    @ObservationIgnored var acceptDialog: String?
+    /// The user closed the tab the agent worked in, and the model has not been told yet.
+    @ObservationIgnored private(set) var lostTab = false
+    func takeLostTab() -> Bool { defer { lostTab = false }; return lostTab }
     /// A navigation the agent caused that needs the user's approval. WebKit waits for `decide`.
     struct Held { var tab: BrowserTab; var url: URL; var category: String; var decide: (WKNavigationActionPolicy) -> Void }
     @ObservationIgnored private(set) var held: Held?
@@ -87,17 +94,18 @@ final class TabManager {
         tabs[i].webView.stopLoading()
         tabs.remove(at: i)
         agentTabs.remove(id)
-        if agentActiveID == id { agentActiveID = agentTabs.max() }
+        if agentActiveID == id { agentActiveID = agentTabs.max(); lostTab = !agentIsActing }
         if tabs.isEmpty { newTab() }
         else if selectedID == id { selectedID = tabs[min(i, tabs.count - 1)].id }
     }
 
-    func beginChat() { agentTabs = []; agentActiveID = nil }
+    func beginChat() { agentTabs = []; agentActiveID = nil; lostTab = false }
 
     /// The tab on screen when the user sends a message is the one they mean.
     func adoptSelected() {
         agentTabs.insert(selectedID)
         agentActiveID = selectedID
+        lostTab = false
     }
 
     func adopt(_ t: BrowserTab) {
@@ -105,9 +113,16 @@ final class TabManager {
         agentActiveID = t.id
     }
 
+    /// A title is written by the page and stands in the app's own message, so it must not be able to look like a part of that.
+    static func plain(_ title: String) -> String {
+        let bad = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "<>\"[]{}"))
+        let kept = title.unicodeScalars.filter { !(0xE0000...0xE007F).contains($0.value) }.map { bad.contains($0) ? " " : Character($0) }
+        return String(kept.prefix(80))
+    }
+
     var agentTabList: String {
         let lines = tabs.filter { agentTabs.contains($0.id) }.map {
-            "tabId \($0.id)\($0.id == agentActiveID ? " (active)" : ""): \"\($0.title.prefix(100))\" \($0.webView.url?.absoluteString ?? "about:blank")"
+            "tabId \($0.id)\($0.id == agentActiveID ? " (active)" : ""): page's own title \"\(Self.plain($0.title))\" \($0.webView.url?.absoluteString ?? "about:blank")"
         }
         return lines.isEmpty ? "none; use tabs_create" : lines.joined(separator: "\n")
     }

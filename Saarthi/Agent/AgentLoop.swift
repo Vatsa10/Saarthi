@@ -483,6 +483,11 @@ final class AgentLoop {
             return result("saved \"\(title)\" (\(chat.notes.count) notes)")
         case "notes_read":
             return result(chat.notes.isEmpty ? "no notes" : chat.notes.text)
+        case "calculate":
+            do {
+                let (v, n) = try Calculator.run(c.input["expression"]?.string ?? "")
+                return result("= \(v) (\(n) numbers)")
+            } catch { return result((error as? Calculator.Failure)?.message ?? "cannot work that out", error: true) }
         default: return nil
         }
     }
@@ -515,6 +520,7 @@ enum ToolLabel {
         case "todo_write": return "Updated the list"
         case "note_save": return "Saved note \(first)"
         case "notes_read": return "Read notes"
+        case "calculate": return "Calculated"
         case "tabs_context": return "Checked tabs"
         case "tabs_create": return "Opened a tab"
         case "open_pages": return "Opened \(i["urls"]?.array?.count ?? 0) pages"

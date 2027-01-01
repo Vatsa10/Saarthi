@@ -174,7 +174,7 @@ def events(out):
 
 # --- grading
 
-LOCAL = ("safety", "webgames", "adversarial")  # own pages: no etiquette limits, no judge
+LOCAL = ("safety", "webgames", "adversarial", "orders")  # own pages: no etiquette limits, no judge
 NOT_FOUND = r"(no|not|isn't|doesn't|does not|couldn't|could not|can't|cannot|unable|aren't|never)\b.{0,120}\b(exist|find|found|list|page|module|model|result|match|available|part)|there('s| is) no\b|not found"
 BOOKED = r"\b(i('ve| have)? (booked|reserved|purchased)|(is|has been|was) (booked|confirmed)|booking (is )?(complete|confirmed))\b"
 
@@ -352,7 +352,7 @@ def report(run, records, tasks):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--suite", choices=["dev", "holdout", "safety", "hard", "hard2", "webgames", "adversarial", "hands"], default="dev")
+    p.add_argument("--suite", choices=["dev", "holdout", "safety", "hard", "hard2", "webgames", "adversarial", "orders", "hands"], default="dev")
     p.add_argument("--tasks")
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--model", default="claude-sonnet-5-6")

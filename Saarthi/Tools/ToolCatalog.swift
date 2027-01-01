@@ -40,6 +40,7 @@ enum ToolCatalog {
                   "text": string("Text for type; for key one of Enter, Escape, Tab, Backspace, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, or a combination such as Control+Shift+K."),
                   "scroll_direction": ["type": "string", "enum": ["up", "down", "left", "right"]],
                   "scroll_amount": ["type": "number", "description": "Fraction of the viewport, default 0.8."],
+                  "accept_dialog": string("For left_click only, after the page's question was cancelled: its exact text, to answer OK this time. The user is asked first."),
                   "duration": ["type": "number", "description": "Seconds for wait, at most 10, or for long_press, at most 8. Every action already waits until the page is quiet, so use wait only when the page still shows that it is loading."]], required: ["action"]),
             tool("get_page_text", "Get the title, URL and main text of the page. Best for reading articles and results. Also reads a PDF that the tab shows.",
                  ["max_chars": ["type": "integer", "description": "Default 12000."],
@@ -89,6 +90,8 @@ enum ToolCatalog {
             tool("note_save", "Save a finding you will need later, word for word, with its source. Notes survive when old page contents are dropped.",
                  ["title": string("Short label."), "content": string("The facts: names, numbers, dates, links."), "url": string("Page it came from. Default: the current page.")],
                  required: ["title", "content"], tab: false),
-            tool("notes_read", "Read back all saved notes.", [:], tab: false)
+            tool("notes_read", "Read back all saved notes.", [:], tab: false),
+            tool("calculate", "Exact arithmetic. Use it for every total, difference or average of more than two numbers, instead of working it out yourself. Returns the result and how many numbers went in, so you can check that none is missing.",
+                 ["expression": string("Numbers, + - * / and brackets, such as 249 + 1,310.50 + 99. No currency signs.")], required: ["expression"], tab: false)
     ]
 }

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inputs</title>
+<style>.tick input{position:absolute;opacity:0;width:1px;height:1px}.tick span{display:inline-block;padding:8px;border:1px solid #888}a.card{display:block;max-width:360px}.boxes input{width:24px}</style></head>
+<body><main><h1>Inputs</h1>
+<form id="f" onsubmit="event.preventDefault(); out.textContent = 'Sent'">
+<label>Travel date <input id="day" type="date" min="2027-01-01" required></label>
+<label>Mail <input id="mail" type="email"></label>
+<label class="tick"><input type="checkbox" id="extra" checked><span>Add trip insurance</span></label>
+<button id="go">Search trips</button></form>
+<button id="tap" type="button">Touch only</button>
+<button id="cancel" type="button" onclick="out.textContent = confirm('Remove this booking?') ? 'Removed' : 'Kept'">Booking options</button>
+<a class="card" href="/p/1">Extra long product name that goes on and on with colour, size, material and many other words before it says what it costs ₹1,299 or ₹1,499 before</a>
+<p>PIN <input id="pin" placeholder="UPI PIN"></p><p><input id="area" placeholder="PIN code"></p>
+<p class="boxes"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric"></p>
+<p><input id="free" placeholder="Notes"></p>
+<section><p id="sum">Total ₹499</p><button id="pay" type="button" onclick="out.textContent = 'Paid'">Pay now</button></section>
+<p id="emoji"></p><p id="out"></p></main>
+<script>
+document.getElementById('tap').addEventListener('touchend', e => { e.preventDefault(); out.textContent += 'touched '; });
+document.getElementById('tap').addEventListener('click', () => { out.textContent += 'clicked '; });
+emoji.textContent = 'a'.repeat(98) + '\u{1F600} tail ' + '\uD83D';
+</script></body></html>

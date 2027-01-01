@@ -21,6 +21,7 @@ final class BrowserTab: NSObject, Identifiable {
     /// The address of the last PDF this tab loaded.
     @ObservationIgnored var pdf: URL?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    @ObservationIgnored private var offering = false
     @ObservationIgnored private var lastCrash = Date.distantPast
 
     init(id: Int, configuration: WKWebViewConfiguration) {
@@ -71,11 +72,22 @@ extension BrowserTab: WKNavigationDelegate {
         let url = action.request.url
         let scheme = url?.scheme?.lowercased() ?? ""
         let mainFrame = action.targetFrame?.isMainFrame ?? true
+        if mainFrame, action.navigationType == .formResubmitted {
+            // Sending a form again can order or pay a second time.
+            loadError = "Reloading this page would send its form again."
+            notes.append("not reloaded: that would send the form again. Go back to the site another way, and check first whether it went through")
+            return decisionHandler(.cancel)
+        }
         if mainFrame, let url, manager?.hold(self, url, isPost: action.request.httpMethod == "POST", decide: decisionHandler) == true { return }
         if ["http", "https"].contains(scheme) || url?.absoluteString == "about:blank" || (!mainFrame && ["about", "blob", "data"].contains(scheme)) {
             return decisionHandler(.allow)
         }
-        notes.append("blocked a link to another app (\(scheme):)")
+        // A UPI payment or a phone call is the user's to make: iOS asks before it opens the other app. The agent never opens one.
+        if let url, manager?.agentIsActing != true, manager?.agentIsWorking() != true, action.navigationType == .linkActivated || Self.handOff.contains(scheme), !["file", "data", "blob", "javascript", "about"].contains(scheme) {
+            if mainFrame { offer(url) }
+            return decisionHandler(.cancel)
+        }
+        notes.append("blocked a link to another app (\(scheme):). Only the user can open it, by pressing it themselves")
         decisionHandler(.cancel)
     }
 
@@ -124,9 +136,29 @@ extension BrowserTab: WKUIDelegate {
         dialog(prompt, frame, cancel: true, prompt: defaultText ?? "") { ok, text in completionHandler(ok ? text : nil) }
     }
 
+    private static let handOff: Set<String> = ["upi", "tel", "mailto", "sms", "intent"]
+
+    private func offer(_ url: URL) {
+        guard !offering, var top = webView.window?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        offering = true
+        let alert = UIAlertController(title: "Open another app?", message: "\(host ?? "This page") wants to open a \(url.scheme ?? "") link.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.offering = false })
+        alert.addAction(UIAlertAction(title: "Open", style: .default) { [weak self] _ in
+            self?.offering = false
+            UIApplication.shared.open(url) { if !$0 { self?.notes.append("no app opened the \(url.scheme ?? "") link") } }
+        })
+        top.present(alert, animated: true)
+    }
+
     private func dialog(_ message: String, _ frame: WKFrameInfo, cancel: Bool, prompt: String?, done: @escaping (Bool, String?) -> Void) {
         if manager?.agentIsActing == true {
-            notes.append("dialog \(cancel ? "cancelled" : "dismissed"): \"\(message.prefix(300))\"")
+            if cancel, prompt == nil, let agreed = manager?.acceptDialog, agreed == String(message.prefix(300)) {
+                manager?.acceptDialog = nil
+                notes.append("the page asked \"\(agreed)\" and was answered OK, as the user agreed")
+                return done(true, nil)
+            }
+            notes.append("dialog \(cancel ? "cancelled" : "dismissed"): \"\(message.prefix(300))\"" + (cancel && prompt == nil ? ". If the task needs OK here, click again with accept_dialog set to exactly this text; the app then asks the user" : ""))
             return done(false, nil)
         }
         var top = webView.window?.rootViewController

@@ -38,7 +38,7 @@ Tap the gear, paste your API key, save. Then try "Open news.ycombinator.com and 
 1. On the iPhone, turn on Settings > Privacy & Security > Developer Mode and restart. Connect the cable and tap Trust.
 2. In Xcode > Settings > Accounts, add your Apple ID.
 3. In `project.yml`, set `SAARTHI_PREFIX` to a reverse-domain name of your own and `DEVELOPMENT_TEAM` to your team ID. Run `xcodegen generate` and reopen the project.
-4. Choose your iPhone as the destination and press Run.
+4. Choose your iPhone as the destination and press Run. Or let `tools/install.sh com.yourname browser` do steps 3 and 4: it builds the Release version and installs it.
 5. First launch: on the iPhone, trust your certificate in Settings > General > VPN & Device Management.
 6. In the app, open Settings and paste the API key. It is stored in the Keychain, for this device only.
 
@@ -46,7 +46,7 @@ A free Apple ID signs the app for 7 days. The minimum version is iOS 17, but onl
 
 ## Hands mode
 
-**Not tested on an iPhone yet.** The client, the safety rules and a whole scripted task are tested against a fake runner, and the real runner starts in the simulator. No live task has been completed with the two together. Go through [docs/HANDS_CHECKLIST.md](docs/HANDS_CHECKLIST.md) before you rely on it.
+**Not tested on an iPhone yet.** The client, the safety rules and a whole scripted task are tested against a fake runner, and the real runner starts in the simulator. In the simulator each of two live tasks in Safari has passed once. Go through [docs/HANDS_CHECKLIST.md](docs/HANDS_CHECKLIST.md) before you rely on it.
 
 What it costs you:
 

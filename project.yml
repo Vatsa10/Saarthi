@@ -10,6 +10,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
     SAARTHI_PREFIX: com.yourname
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   Saarthi:
     type: application
@@ -20,16 +22,20 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SAARTHI_PREFIX).Saarthi
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Saarthi/App/Info.plist
       properties:
         CFBundleDisplayName: Saarthi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes: [{CFBundleURLName: saarthi, CFBundleURLSchemes: [saarthi]}]
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
         NSLocationWhenInUseUsageDescription: Saarthi uses your area to find food, groceries and shops near you. The area name goes to the model with your task, your exact position does not. Sites ask you separately.
+        NSCameraUsageDescription: A website you use in Saarthi can take a photo when you choose to upload one. Saarthi itself never uses the camera.
         NSMicrophoneUsageDescription: Saarthi listens while you dictate a task. During a Hands task the microphone stays on only to keep Saarthi running in the background. Nothing is recorded.
         NSSpeechRecognitionUsageDescription: Saarthi turns what you say into text. If this iPhone cannot do that itself, Apple's servers do it.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -48,6 +54,8 @@ targets:
       path: SaarthiWidgets/Info.plist
       properties:
         CFBundleDisplayName: Saarthi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   SaarthiTests:

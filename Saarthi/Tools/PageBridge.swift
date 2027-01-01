@@ -23,12 +23,20 @@ struct PageBridge {
         return c.exception == nil
     }
 
+    /// The mistake in code that cannot run, found before the user is asked about it.
+    static func syntaxError(_ code: String) -> String? {
+        guard !isExpression(code.trimmingCharacters(in: CharacterSet(charactersIn: "; \n\t"))), let c = JSContext() else { return nil }
+        c.evaluateScript("(async () => { \(code)\n })")
+        return c.exception?.toString()
+    }
+
     /// `javascript_tool` only: runs in the page's own world.
     func pageScript(_ code: String) async throws -> String {
         let trimmed = code.trimmingCharacters(in: CharacterSet(charactersIn: "; \n\t"))
         let body = Self.isExpression(trimmed) ? "return (\(trimmed)\n)" : code
         let r = try await run("const v = await (async () => { \(body)\n })(); return v === undefined ? 'undefined' : (JSON.stringify(v) ?? String(v));", [:], world: .page)
-        return String((r as? String ?? "undefined").prefix(8000))
+        let s = r as? String ?? "undefined"
+        return s.count <= 16_000 ? s : "\(s.prefix(16_000))\n(cut at 16000 of \(s.count) characters; return less, or work the answer out in the script)"
     }
 
     /// WebKit never answers for a page that has not painted yet.
@@ -81,6 +89,9 @@ struct PageBridge {
         guard let w = v["width"]?.double, w > 0 else { throw Failure(message: "the page has no size") }
         let config = WKSnapshotConfiguration()
         config.afterScreenUpdates = true
+        // A picture would show the model what the page text keeps from it. When the fields cannot be checked, there is no picture.
+        let veiled = try await call("veil", [true])["count"]?.int ?? 0
+        defer { if veiled > 0 { Task { _ = try? await call("veil", [false]) } } }
         let image = try await image(config)
         return (image, Scale(factor: Self.shotWidth / w, dx: v["x"]?.double ?? 0, dy: v["y"]?.double ?? 0))
     }

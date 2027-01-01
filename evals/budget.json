@@ -3,5 +3,5 @@
   "task_tokens": 400000,
   "session_tokens": 60000000,
   "task_timeout_seconds": 360,
-  "stop_and_report_tokens": 50000000
+  "stop_and_report_tokens": 60000000
 }
