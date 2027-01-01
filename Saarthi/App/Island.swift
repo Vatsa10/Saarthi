@@ -18,13 +18,16 @@ final class Island {
         }
     }
 
+    /// The system keeps the island of a run that ended with the app.
+    static func endOld() { for old in Activity<TaskActivity>.activities { Task { await old.end(nil, dismissalPolicy: .immediate) } } }
+
     func update(_ content: TaskActivity.ContentState?, request: String, failed: Bool) {
         guard let content else { return end(failed) }
         guard content != wanted else { return }
         wanted = content
         if activity == nil {
             // A crash can leave an old one behind.
-            for old in Activity<TaskActivity>.activities { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+            Self.endOld()
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             activity = try? Activity.request(attributes: TaskActivity(request: String(request.prefix(120))), content: .init(state: content, staleDate: nil))
             shown = content

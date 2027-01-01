@@ -175,6 +175,31 @@ final class OutboundTests: XCTestCase {
         }
     }
 
+    @MainActor func testOpenPagesComeBack() {
+        let d = UserDefaults(suiteName: "tabs-\(UUID().uuidString)")!, a = TabManager()
+        a.selected.load(url("https://one.invalid/a"))
+        a.newTab(url("https://two.invalid/b"), select: true)
+        a.newTab(nil, select: false)
+        a.save(d)
+        let b = TabManager()
+        b.reopen(d)
+        XCTAssertEqual(b.tabs.map { $0.webView.url?.absoluteString }, ["https://two.invalid/b", "https://one.invalid/a"])
+        b.restore(["https://one.invalid/a"])
+        XCTAssertEqual(b.tabs.count, 2, "a page that is open already is used")
+        b.reopen(d)
+        XCTAssertEqual(b.tabs.count, 2)
+    }
+
+    @MainActor func testANotificationShowsTheAmountOrHasNoButton() {
+        var pay = Risk(category: "purchase", name: "Pay now")
+        XCTAssertTrue(Questions.hasButtons(.risk(pay, host: "Safari")), "Hands")
+        pay.token = "purchase|Pay now|"
+        XCTAssertFalse(Questions.hasButtons(.risk(pay, host: "shop.test")))
+        pay.detail = "Total ₹499"
+        XCTAssertTrue(Questions.hasButtons(.risk(pay, host: "shop.test")))
+        XCTAssertTrue(Questions.text(.risk(pay, host: "shop.test")).body.contains("₹499"))
+    }
+
     func testASiteIsNamedOnlyAsAWhole() {
         XCTAssertTrue(Outbound.named("trendyol.com", in: ["look on trendyol.com."]))
         XCTAssertTrue(Outbound.named("trendyol.com", in: ["look on Trendyol please"]))

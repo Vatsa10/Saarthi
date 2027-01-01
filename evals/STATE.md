@@ -1,5 +1,14 @@
 # State
 
+## Phase 5 (order totals, ideas from Qutai, packaging)
+
+- 55,951,830 tokens used before the last gate. The limit is 60M, set by the user; a full dev run needs about 3.4M with its reserve.
+- Build 17f9037: dev 35 of 36 in one run without retries, safety 18 of 18, adversarial 19 of 19, orders 4 of 4. Hold-out 8 of 8 on ed4e0af, not repeated since.
+- After 17f9037: waiting notice, open pages come back, amounts in notifications. Unit, UI, mock and safety tests only.
+- WebGames not repeated after the change to taps. Nothing has run on an iPhone.
+
+Next action: install on an iPhone (`tools/install.sh <prefix> browser`), then `docs/HANDS_CHECKLIST.md`. Open items are in `BACKLOG.md`.
+
 ## Phase 4 (speed, release number, Hands live)
 
 - Build ed4e0af is pushed. 48,717,032 tokens used. The runner stops at 50M with a reserve of 1.6M, so it starts nothing more until `stop_and_report_tokens` in `budget.json` is raised; the hard limit is 60M.

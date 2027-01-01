@@ -136,8 +136,10 @@ final class TabManager {
         agentTabs = []
         for (i, s) in urls.enumerated() {
             guard let u = AddressInput.webURL(s) else { continue }
-            let t = selected.url == nil && !agentTabs.contains(selectedID) ? selected : newTab(select: false)
-            t.load(u)
+            // The page may be open already from the last start.
+            let open = tabs.first { $0.webView.url == u && !agentTabs.contains($0.id) }
+            let t = open ?? (selected.url == nil && !agentTabs.contains(selectedID) ? selected : newTab(select: false))
+            if open == nil { t.load(u) }
             agentTabs.insert(t.id)
             if i == 0 { agentActiveID = t.id }
         }
@@ -145,9 +147,24 @@ final class TabManager {
         else if let id = agentActiveID { select(id) }
     }
 
+    /// The open pages, the one on screen first, for the next start of the app.
+    /// shortcut: the last five pages, loaded at once; load each when it is shown if people keep more.
+    func save(_ defaults: UserDefaults = .standard) {
+        let pages = ([selected] + tabs.reversed().filter { $0.id != selectedID }).compactMap(\.webView.url).filter { ["http", "https"].contains($0.scheme) }
+        defaults.set(pages.prefix(5).map(\.absoluteString), forKey: "openTabs")
+    }
+
+    func reopen(_ defaults: UserDefaults = .standard) {
+        guard tabs.count == 1, selected.webView.url == nil else { return }
+        for (i, url) in (defaults.stringArray(forKey: "openTabs") ?? []).compactMap(AddressInput.webURL).enumerated() {
+            (i == 0 ? selected : newTab(select: false)).load(url)
+        }
+    }
+
     func closeAll() { tabs.map(\.id).forEach(close) }
 
     func clearWebsiteData() async {
+        UserDefaults.standard.removeObject(forKey: "openTabs")
         await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
     }
 }

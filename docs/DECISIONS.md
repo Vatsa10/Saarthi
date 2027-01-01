@@ -150,3 +150,6 @@ Qutai (github.com/sonsuzdongu/qutai, Apache 2.0) is an AI browser for iOS and An
 - **Scripts that could send something out** (images, new elements, hidden names) ask each time, also on a site set to "Always".
 - **Links to other apps** (UPI, phone) open after a question when the user presses them. The agent never opens one.
 - **Left out on purpose:** a newer Safari version in the user agent, because the rule for this project is not to change it; memory, contacts, calendar, credits and image editing, because nobody asked for them.
+- **A waiting task says so**: eight seconds after the app is left, when notifications are on. iOS does not let a browser task go on in the background.
+- **The last five open pages come back** at the next start. They are deleted with the website data.
+- **A notification about a payment shows the amount.** When a page's amount was not found, it has no Allow button.

@@ -107,6 +107,9 @@ final class AppState {
         presence.onLost = { [weak loop] in loop?.stop(.handsAwake) }
         setHandsKey(Keychain.read(Keychain.hands))
         questions.install()
+        Island.endOld()
+        // Test runs begin with an empty browser.
+        if UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain).isEmpty, NSClassFromString("XCTestCase") == nil { tabs.reopen() }
         let mark = permissions.onCard
         permissions.onCard = { [weak self] open in
             mark(open)
@@ -287,11 +290,15 @@ final class AppState {
         if phase != .inactive { ask() }
         switch phase {
         case .background:
+            tabs.save()
             // A Hands task works in other apps, so this one is always in the background then.
             guard loop.isActive, !loop.chat.hands else { return }
             loop.setBackground(true)
+            // With a question open, that question is the notice.
+            if settings.askInNotifications, permissions.card == nil { questions.tellWaiting() }
             backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTask() }
         case .active:
+            questions.clearWaiting()
             loop.setBackground(false)
             endBackgroundTask()
         default: break

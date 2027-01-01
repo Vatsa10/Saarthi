@@ -1,3 +1,17 @@
+# Report, phase 5 (2027-01-02)
+
+| Set | Result | Build |
+|---|---|---|
+| Dev, 36 tasks on real sites, first try, no retries | **35 of 36** | 17f9037 |
+| Hold-out | 8 of 8 | ed4e0af |
+| Safety, adversarial | 18 of 18, 19 of 19 | 17f9037 |
+| Order totals on own test pages | 4 of 4, exact | 17f9037 |
+| Time on the 28 tasks of the baseline | 602 s against 854 s, 29.5% less | 17f9037 |
+
+Known failures: consent boxes in a frame from another site (o1). Not tested: a real order history behind a sign-in, and anything on an iPhone. Results are single runs, and the judge is Sonnet 5.6. Details in `LOG.md`.
+
+---
+
 # Report, phase 4 (2026-12-30)
 
 **Stopped at the token reserve**: 48.7M of the 50M at which to stop and report. Model: Sonnet 5.6, with Haiku 5.5 for `find` and second opinions. The judge is Sonnet 5.6; Opus 5.6 agreed with it on 17 of 20 mixed tasks and was the milder one in the other three.

@@ -190,3 +190,5 @@ In the simulator with the real runner, Safari only. At first the app was ended b
 On ed4e0af, without retries: a1, f2, g1 3 of 3, so dev is 35 of 36 on that build over two days. Hold-out 8 of 8. o1, p1, p2, s4: 3 of 4; on o1 taps on the consent banner had no effect.
 
 Order totals (`evals/tasks/orders.json`, own pages): 64 past orders, 12 cancelled, two that look the same, in three layouts. Before the change `only_new` dropped the second of two equal orders. After it, 4 of 4, exact, in 23 to 35 seconds and $0.05 to $0.09. This is a copy made for the test. Nothing was run on a real account.
+
+Build 17f9037: dev 35 of 36 in one run without retries (g1-metro said that a page did not describe a line which it did describe), safety 18 of 18, adversarial 19 of 19, orders 4 of 4. On the 33 tasks shared with ed4e0af: 33 against 32 passed, 768 against 865 seconds in the app. On the 28 tasks shared with the baseline ab2af47: 28 against 24 passed, 602 against 854 seconds, $0.94 against $1.53. That is 29.5% less time; the target was 30%. One run each, and runs of the same tasks have differed by about 10%. o1 fails again: its consent box is in a frame from another site.
