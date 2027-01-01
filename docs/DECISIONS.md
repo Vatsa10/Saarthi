@@ -126,3 +126,12 @@ Found with the hard set.
 ## Limits for the night of 2026-12-29
 
 The user raised the token limits: stop and report at 50M, and never past 60M. The limits per site stay as they are.
+
+## The night of 2026-12-30
+
+- **Hands without a Mac** covers daily use, not the first installation. A button opens the runner's own start link. After a restart of the phone the runner's app has to mount the developer image first; the README says how. The first installation needs a Mac.
+- **The simulator plays silence** in place of the microphone session that keeps Hands awake on an iPhone. Only simulator builds do that. The microphone path on an iPhone is therefore still untested.
+- **The Return key stays strict in Hands.** With a page open that has a control called "submit", Return in Safari's address field needs the user's approval. This cost one test run. Making an exception for address fields would loosen the check, so it is left for the user to decide.
+- **Equal calls planned in one reply count as one try** in the loop guard, because the model has not seen the first result yet. Once a page no longer moves, the rest of a row of scrolls is not run. Repeats in later replies count as before, and the run ends at six.
+- **A run that the loop guard ends still answers** from what it has, and is marked as failed.
+- **The compaction limit stays at 80,000 tokens** and effort at medium; 40,000 and low were measured and gave no gain.

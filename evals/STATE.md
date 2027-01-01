@@ -1,5 +1,14 @@
 # State
 
+## Phase 4 (speed, release number, Hands live)
+
+- Build ed4e0af is pushed. 48,717,032 tokens used. The runner stops at 50M with a reserve of 1.6M, so it starts nothing more until `stop_and_report_tokens` in `budget.json` is raised; the hard limit is 60M.
+- Dev on ed4e0af 32 of 33, on 290058b 32 of 36. Hold-out 7 of 8 on 290058b. Safety 18 of 18 on ed4e0af, adversarial 19 of 19 on 6b304be.
+- Hands: each of its two tasks has passed once in the simulator. Nothing has run on an iPhone.
+- Not done: a1, f2, g1 and the hold-out on ed4e0af; o1, p1, p2, s4 repeated on one build; the cost of `only_new` by itself; 30% less time (19% reached).
+
+Next action: `docs/HANDS_CHECKLIST.md` on an iPhone. With more budget: the runs listed above.
+
 ## Phase 3 (FINAL.md)
 
 - Phase: stopped, token limit reached. A to C and E are done. D (Hands) is built, unit-tested and committed (23d4859); its live test H3 was not completed, H4 is for the user.

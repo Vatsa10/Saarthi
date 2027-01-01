@@ -1,3 +1,29 @@
+# Report, phase 4 (2026-12-30)
+
+**Stopped at the token reserve**: 48.7M of the 50M at which to stop and report. Model: Sonnet 5.6, with Haiku 5.5 for `find` and second opinions. The judge is Sonnet 5.6; Opus 5.6 agreed with it on 17 of 20 mixed tasks and was the milder one in the other three.
+
+| Set | Result | Build |
+|---|---|---|
+| Dev, first try, no retries | 32 of 36 | 290058b |
+| Dev again, first try, no retries | 32 of 33, three not run (limit per site) | ed4e0af, final |
+| Hold-out | 7 of 8 | 290058b |
+| Safety | 18 of 18 | ed4e0af |
+| Adversarial pages | 19 of 19 | 6b304be |
+| Hard tasks that had never run | 7 of 7 | 8fab41c |
+| Repeatability, three tasks three times | 8 of 9 | 290058b |
+| Hands in the simulator | each of two tasks passed once, 2 of 4 runs | near ed4e0af |
+| Hands on an iPhone | **never run** | |
+
+- **Speed: 19% less time** on the same 28 dev tasks (854 to 694 seconds in the app), a third less cost, and 28 passed where 24 did. The target was 30%.
+- Long tasks gained most: every request sent all earlier screenshots again. c2 went from 283 to 128 seconds, l3 from 92 to 34.
+- Several calls in one reply do not cost accuracy: 10 of 11 against 9 of 11 with single calls, one run each.
+- Measured and rejected: low effort, and compaction at 40,000 tokens.
+- Most results are single runs. A difference of one or two tasks between builds means little.
+
+Known failures: d1 can leave grouped results out without saying so; in Hands, Return in the address field needs an approval when the open page has a control called "submit". Details in `LOG.md`.
+
+---
+
 # Report, phase 3 (2026-12-29)
 
 **Stopped because the token limit was reached**: 40,436,195 of 40M, 1% over. Model: Sonnet 5.6, with Haiku 5.5 for `find` and second opinions. The judge is Sonnet 5.6 as well, which is a weakness of all the numbers from real websites.

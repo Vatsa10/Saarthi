@@ -158,3 +158,29 @@ c2 283 to 128 seconds, l3 92 to 34 (its first run also had a stalled stream). Bo
 ## Phase 4: a lower compaction limit
 
 `compactAt=40000` against 80,000 on c1, c2, c4, c5, c6: 3 of 5 against 4 of 5, 977 seconds against 962, $1.70 against $1.51. No gain, so 80,000 stays.
+
+## Phase 4: release runs, no retries
+
+| Build | Dev | Hold-out |
+|---|---|---|
+| 290058b | 32 of 36 | 7 of 8 |
+| ed4e0af | 32 of 33; a1, f2, g1 not run, their sites had their 8 runs | not run |
+
+On 290058b: two answers with a side remark that did not fit their own figures (b1, b4), one site that could not be reached (d6), one run ended by the loop guard without an answer (e2). Both causes in the app were fixed in 6b304be, and all four then passed. The hold-out failure was a run that began on a blank tab. On ed4e0af, d1 left a grouped card of 15 buses out without saying so.
+
+Repeatability on 290058b: r1, r2, r3 three times each, 8 of 9. The ninth, r3, met a human check and stopped there, as it must; the judge counted it as a failure. c2 and h2 pass on ed4e0af, h2 for the first time. o1, p1, p2 and s4 were not repeated: the token reserve was reached.
+
+Speed, the same 28 dev tasks, seconds in the app:
+
+| | ab2af47 | 290058b | ed4e0af |
+|---|---|---|---|
+| Passed | 24 | 24 | 28 |
+| Seconds | 854 | 632 | 694 |
+| Steps | 161 | 131 | 129 |
+| Cost | $1.53 | $1.01 | $1.04 |
+
+19% less on the final build, 26% on the one before. **The target of 30% was not reached.** The two builds differ by no change that should cost time, so the gap between them shows how much one run varies.
+
+## Phase 4: Hands, live for the first time
+
+In the simulator with the real runner, Safari only. At first the app was ended by the system when it opened the microphone (`_ReportRPCTimeout` in the simulator's audio service); simulator builds now play silence instead. h3a (Wikipedia) passed, then failed when repeated, because Return needed an approval that nobody gives in a test. h3b (Hacker News) failed on a hidden address field and passed after the prompt said how to bring it back. So each task has passed once, 2 of 4 runs without the two that crashed.
